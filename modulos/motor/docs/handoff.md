@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.56.0 |
+| Versão | 0.57.0 |
 | Data | 07-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -233,3 +232,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.54.0 | 04-09-2026 | Nenhum ponteiro novo (`analysis.md`/`pitfalls.md`/`tasks.md` já citados). | Confirmação visual real da ausência da barra de título nativa, contornando o limite de ambiente do emulador local |
 | 0.55.0 | 07-09-2026 | Acrescentado ponteiro para decisions/0045. | Resolução de decisions/0045 |
 | 0.56.0 | 07-09-2026 | Nenhum ponteiro novo (`tasks.md` e `decisions/0045` já citados). | Revisão de PR (revisor-testes, revisor-referencias-cruzadas) |
+| 0.57.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

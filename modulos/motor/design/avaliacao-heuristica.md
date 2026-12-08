@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Avaliação heurística |
-| Versão | 0.2.0 |
+| Versão | 0.3.0 |
 | Data | 07-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Passo 4 do método de desenho visual ([architecture.md, Interface](<../docs/architecture.md#interface>)):
 > aplicação das dez heurísticas de usabilidade de Nielsen (1994) sobre
@@ -179,3 +178,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 |---|---|---|---|
 | 0.1.0 | 30-08-2026 | Criação inicial: avaliação das dez heurísticas de Nielsen sobre `prototipo-navegavel.html`. | Resolução da pendência "Montar o protótipo navegável e avaliar contra as boas práticas de usabilidade" |
 | 0.2.0 | 07-09-2026 | Heurística 5 corrigida: exemplo do botão "Continuar" da tela de Consentimento removido, apontando pro achado que corrigiu esse comportamento. | Achado [findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos](<../docs/findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos>) |
+| 0.3.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

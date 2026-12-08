@@ -162,6 +162,14 @@
 - Gatilho de Consentimento e de Importar conteúdo no encadeamento do
   motor decidido e implementado — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Adoção das peças da prateleira em andamento, substituindo o módulo
+  de conformidade antigo — ver [TASKS.md, Em aberto](<TASKS.md#em-aberto>).
+  Peça `rodape` já em uso: a licença de cada documento passa a ser um
+  rodapé gerado pela peça, não mais escrito à mão na tabela do topo —
+  ver [modulos/motor/decisions/0046](<modulos/motor/decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>).
+- Memória persistente da IA sobre este projeto passa a morar dentro
+  dele, na pasta `RASTREIO` (fora do controle de versão), em vez do
+  lugar padrão fora do projeto.
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

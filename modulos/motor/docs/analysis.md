@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.31.0 |
+| Versão | 0.32.0 |
 | Data | 04-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1508,3 +1507,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.29.0 | 03-09-2026 | Acrescentada a investigação de fundamentação em documento da segunda rodada de revisão de PR — dois pontos que pareciam simples revelaram divergência real (nome do evento no leiaute compacto, formato da mensagem de pulo com posições não-contíguas). | Achados na revisão de PR (revisor-testes, revisor-visao-de-conjunto) |
 | 0.30.0 | 03-09-2026 | Acrescentada a investigação de fundamentação em documento da revisão final de PR — cinco pontos checados, dois viram achado real, dois viram ajuste direto de teste, um confirmado sem necessidade de correção (proporção de layout e recuo de navegação, fora do escopo de `decisions/0035`). | Achados na revisão final de PR (revisor-visao-de-conjunto, revisor-testes, revisor-valores-fixos) |
 | 0.31.0 | 04-09-2026 | Acrescentada a investigação da confirmação visual real, contornando o limite de ambiente do emulador registrado em 01-09-2026 — rodar o emulador sem janela (`-no-window`) permitiu ligar o sistema Android e tirar captura de tela real, confirmando a ausência da barra de título nativa. | Resolução da pendência "Confirmar visualmente que a barra de título nativa..." em `tasks.md` |
+| 0.32.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

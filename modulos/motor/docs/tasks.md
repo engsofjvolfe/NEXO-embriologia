@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.71.0 |
+| Versão | 0.72.0 |
 | Data | 07-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -884,3 +883,6 @@ como mudança de conteúdo real. -->
 | 0.69.0 | 04-09-2026 | Pendência "Confirmar visualmente que a barra de título nativa..." resolvida — movida para Resolvidas. | Confirmação visual real, contornando o limite de ambiente do emulador local; ver [analysis.md](<analysis.md#2026-09-04-confirmacao-visual-real-da-ausencia-da-barra-nativa>) |
 | 0.70.0 | 07-09-2026 | Pendência "Decidir o gatilho de Consentimento e de Importar conteúdo" resolvida — movida para Resolvidas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.71.0 | 07-09-2026 | Pendência nova "Decidir como a tela de Consentimento informa a finalidade e o prazo real de retenção de dados (EI-REG-09)" acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas), decisions/0045 |
+| 0.72.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

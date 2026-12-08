@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.56.0 |
+| Versão | 0.57.0 |
 | Data | 07-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -1263,3 +1262,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.54.0 | 03-09-2026 | Ligado o trecho do pacote `content` sobre reimportação de instância já existente à lacuna equivalente já registrada em "Ponto de entrada real (MotorApp)" e em `tasks.md` — mesmo assunto, três lugares, sem se referenciar antes. Tabela de encadeamento ganha nota explícita: o rótulo "continuar (fim de sessão)" descreve o comportamento de hoje (demonstração), não uma regra fixa. | Achados na revisão de PR (revisor-referencias-cruzadas, revisor-visao-de-conjunto) |
 | 0.55.0 | 03-09-2026 | Pacote `connectivity` ganha o tipo `Radio` (core) e o mecanismo de aviso de rádio desligado: `RadioStateListener`, checagem de `isEnabled` e receptor de notificação de sistema em `MainActivity` (NFC) e `BleAccessoryService` (Bluetooth). | Resolução de [decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>) |
 | 0.56.0 | 07-09-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o gatilho real de `AppScreen.ImportContent` e `AppScreen.Consent` no encadeamento (tabela revisada); a limitação "Consentimento e Importar conteúdo não têm gatilho real ainda" é removida, restando duas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
+| 0.57.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

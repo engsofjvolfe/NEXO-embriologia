@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Pitfalls |
-| Versão | 0.11.0 |
+| Versão | 0.12.0 |
 | Data | 04-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
 > — pra não redescobrir o mesmo problema depois. Registrado conforme
@@ -342,3 +341,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.9.0 | 01-09-2026 | Acrescentada a armadilha da barra de título nativa do Android aparecer por cima das telas em Compose sem um tema XML `NoActionBar`. | Achado por captura de tela ao vivo, ao confirmar visualmente o encadeamento real das telas |
 | 0.10.0 | 03-09-2026 | Acrescentada a armadilha de `Context.sendBroadcast()` no Robolectric exigir `Looper.getMainLooper()` idle pra entregar a um receptor registrado dinamicamente. | Achado ao escrever e rodar de verdade os testes de `MainActivity.kt`/`BleAccessoryService.kt` pra decisions/0044 |
 | 0.11.0 | 04-09-2026 | Acrescentada a armadilha de rodar o emulador sem janela (`-no-window`) contornar a falha de renderização gráfica só desta máquina. | Achado ao confirmar visualmente, de verdade, a ausência da barra de título nativa |
+| 0.12.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

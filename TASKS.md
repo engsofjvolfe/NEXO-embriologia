@@ -98,8 +98,40 @@
       a janela visível do emulador trava sempre aqui, com um contorno
       já registrado (rodar sem janela).
 
+- [ ] **Terminar a adoção das peças da prateleira, substituindo o
+      módulo de conformidade antigo.**
+
+      *Resumo simples:* o projeto está trocando o jeito antigo de
+      vigiar a IA (`módulo de conformidade`, ganchos escritos à mão,
+      só nesta máquina) pelas peças compartilhadas da prateleira
+      (ferramenta externa, nunca copiada nem modificada, só
+      configurada). A peça `rodape` já está em uso. As peças que
+      vigiam a IA em tempo real (`busca-por-palavra`,
+      `chamadas-permitidas`, `regras-de-codigo`, `leitura-completa`,
+      `destino-da-limpeza`) estão configuradas, mas não ligadas ainda
+      — dependem da peça `ajuste-de-protecao`, que cria os usuários do
+      sistema que fazem essa vigilância valer de verdade, e essa
+      peça está bloqueada.
+
+      *Detalhe técnico:* `ajuste-de-protecao` não funciona no disco
+      onde este projeto mora (NTFS, lido por um programa — NTFS-3G —
+      sem o suporte à lista de direitos por usuário que a peça exige),
+      confirmado por teste direto, não suposição; achado e proposta de
+      correção (um caminho alternativo por grupo de usuários do
+      sistema, dentro da própria peça) registrados na prateleira, fora
+      deste repositório. `confere-changelog` e `confere-citacoes` não
+      têm, hoje, nenhum documento deste projeto no formato que exigem
+      — seguem configuradas sem uso real. Dados de configuração de
+      cada peça moram em `dados/`, fora do controle de versão deste
+      repositório, como toda pasta de dados da prateleira.
+
 ## Resolvidas
 
+- [x] **Adotar a peça `rodape` da prateleira para a licença de cada
+      documento.** Resolvido — a licença sai da tabela do topo e
+      passa a ser um rodapé de verdade, gerado pela peça, nunca mais
+      escrito à mão; ver
+      [modulos/motor/decisions/0046](<modulos/motor/decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>).
 - [x] **Terminar a cascata do modelo em V no visão geral do motor
       (conceito, requisitos, especificação, projeto arquitetônico).**
       Resolvido — ver

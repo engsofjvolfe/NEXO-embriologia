@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Wireframe |
-| Versão | 0.4.0 |
+| Versão | 0.5.0 |
 | Data | 07-09-2026 |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Esqueleto de cada tela do motor — onde cada botão, texto e campo vai,
 > sem cor nem fonte ainda (passo 2 do método fixado em
@@ -231,3 +230,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.2.0 | 30-08-2026 | Movido de `docs/wireframe.md` pra `design/wireframe.md` — pasta nova, fora do conjunto fixo de documentos do molde, reservada pra material visual. Links pra `architecture.md` e `findings.md` corrigidos pra apontar de volta pra `docs/`. | Reorganização de pasta do módulo |
 | 0.3.0 | 07-09-2026 | Botão "Importar conteúdo" acrescentado à tela de Navegação; segunda caixa de marcar ("Lembrar minha escolha nas próximas sessões") acrescentada à tela de Consentimento; lembrete não bloqueante de consentimento acrescentado à tela de Configuração da sessão. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.4.0 | 07-09-2026 | Tela de Consentimento corrigida: "Continuar" deixa de ficar desabilitado até "Li e concordo" ser marcada — sempre habilitado. | Achado [findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos](<../docs/findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos>) |
+| 0.5.0 | 08-12-2026 | Licença sai da tabela do topo e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Resolução de [decisions/0046](<../decisions/0046-licenca-passa-da-tabela-do-topo-para-o-rodape.md>) |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

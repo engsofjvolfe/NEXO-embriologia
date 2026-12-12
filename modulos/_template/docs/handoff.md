@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | <nome do módulo> |
 | Documento | Handoff |
-| Versão | 0.1.0 |
+| Versão | 0.2.0 |
 | Data | <AAAA-MM-DD> |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -60,3 +59,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
 | 0.1.0 | <AAAA-MM-DD> | Criação inicial. | Criação inicial |
+| 0.2.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

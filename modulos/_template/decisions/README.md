@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | <nome do módulo> |
 | Documento | Decisions — Índice |
-| Versão | 0.1.0 |
+| Versão | 0.2.0 |
 | Data | <AAAA-MM-DD> |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -50,3 +49,6 @@ individual não leva versão própria, o histórico dela é o campo Status
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
 | 0.1.0 | <AAAA-MM-DD> | Criação inicial. | Criação inicial |
+| 0.2.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

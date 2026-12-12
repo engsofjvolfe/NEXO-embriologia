@@ -1,5 +1,12 @@
 .claude/worktrees/
 
+# Dados de configuracao das pecas da prateleira (ferramenta externa,
+# central, nunca copiada pra dentro deste projeto) que este projeto usa
+# -- cada pasta aqui dentro diz, pra uma peca, o que e deste projeto
+# (padrao, textos). Fica de fora do controle de versao, como toda
+# pasta de dados de peca da prateleira.
+/dados/
+
 # Gradle/Kotlin (modulos/motor/)
 .gradle/
 build/

@@ -6,9 +6,8 @@
 |---|---|
 | Módulo | <nome do módulo> |
 | Documento | Pitfalls |
-| Versão | 0.1.0 |
+| Versão | 0.2.0 |
 | Data | <AAAA-MM-DD> |
-| Licença | Todos os direitos reservados — ver [LICENSE](../../../LICENSE) |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
 > — pra não redescobrir o mesmo problema depois. Registrado conforme
@@ -48,3 +47,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
 | 0.1.0 | <AAAA-MM-DD> | Criação inicial. | Criação inicial |
+| 0.2.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+
+Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

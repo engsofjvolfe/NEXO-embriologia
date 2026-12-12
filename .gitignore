@@ -16,8 +16,6 @@ local.properties
 /.claude/hooks/
 /.claude/settings.json
 /.claude/skills/
-/dados/
-/RASTREIO/
 /modulos/conformidade/
 /MANUAL.md
 /FRASES-DE-CONFIRMACAO.md

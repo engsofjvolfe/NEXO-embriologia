@@ -81,7 +81,12 @@ class SessionViewModelTest {
             ),
         )
         val tema = ContentTheme(name = "Tema", ordering = Ordering.Ordered(1), events = listOf(evento1, evento2))
-        return ContentInstance(name = "Instância de teste", retentionPeriod = "P1Y", themes = listOf(tema))
+        return ContentInstance(
+            name = "Instância de teste",
+            retentionPeriod = "P1Y",
+            collectionPurpose = "Acompanhar o progresso e gerar o relatório individual",
+            themes = listOf(tema),
+        )
     }
 
     private fun sampleConfiguration(idleThresholdMillis: Long = 60_000L): SessionConfiguration =

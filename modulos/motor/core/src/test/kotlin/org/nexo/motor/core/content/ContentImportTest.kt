@@ -17,6 +17,7 @@ class ContentImportTest {
         val instance = result.instance!!
         assertEquals("Instancia", instance.name)
         assertEquals("P6M", instance.retentionPeriod)
+        assertEquals("Acompanhar o progresso e gerar o relatório individual", instance.collectionPurpose)
         assertEquals(1, instance.themes.size)
         assertEquals("Tema A", instance.themes.first().name)
         assertEquals(Ordering.Standalone, instance.themes.first().ordering)
@@ -82,7 +83,7 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage rejeita instance ausente`() {
-        val result = importContentPackage("""{"schema_version": "2.0.0"}""")
+        val result = importContentPackage("""{"schema_version": "3.0.0"}""")
 
         assertNull(result.instance)
         val violation = result.violations.single() as ContentViolation.InvalidManifest
@@ -93,10 +94,11 @@ class ContentImportTest {
     fun `importContentPackage rejeita retention_period fora do padrao ISO 8601`() {
         val json = """
             {
-              "schema_version": "2.0.0",
+              "schema_version": "3.0.0",
               "instance": {
                 "name": "Instancia",
                 "retention_period": "6 meses",
+                "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
                 "themes": [${testTheme("Tema A")}]
               }
             }
@@ -110,13 +112,34 @@ class ContentImportTest {
     }
 
     @Test
+    fun `importContentPackage rejeita instance sem collection_purpose`() {
+        val json = """
+            {
+              "schema_version": "3.0.0",
+              "instance": {
+                "name": "Instancia",
+                "retention_period": "P6M",
+                "themes": [${testTheme("Tema A")}]
+              }
+            }
+        """.trimIndent()
+
+        val result = importContentPackage(json)
+
+        assertNull(result.instance)
+        val violation = result.violations.single() as ContentViolation.InvalidManifest
+        assertTrue(violation.reason.contains("collection_purpose"))
+    }
+
+    @Test
     fun `importContentPackage rejeita name que nao e string, mesmo com o mesmo texto`() {
         val json = """
             {
-              "schema_version": "2.0.0",
+              "schema_version": "3.0.0",
               "instance": {
                 "name": 123,
                 "retention_period": "P6M",
+                "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
                 "themes": [${testTheme("Tema A")}]
               }
             }
@@ -167,7 +190,7 @@ class ContentImportTest {
     }
 
     @Test
-    fun `importContentPackage rejeita fotograma sem summary_fragment, schema_version 2_0_0`() {
+    fun `importContentPackage rejeita fotograma sem summary_fragment`() {
         val fotogramaSemFragmento = testFrame("01", summaryFragment = null)
         val eventoComFotogramaSemFragmento = testEvent("Evento", frames = listOf(fotogramaSemFragmento))
 

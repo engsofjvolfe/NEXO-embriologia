@@ -20,10 +20,11 @@ class ImportPickedContentPackageTest {
     private fun manifestoValido(nomeInstancia: String): String =
         """
             {
-              "schema_version": "2.0.0",
+              "schema_version": "3.0.0",
               "instance": {
                 "name": "$nomeInstancia",
                 "retention_period": "P6M",
+                "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
                 "themes": [
                   {
                     "name": "Tema A",

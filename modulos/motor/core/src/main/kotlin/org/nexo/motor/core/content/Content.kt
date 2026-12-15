@@ -16,7 +16,12 @@ data class ContentEvent(
 
 data class ContentTheme(val name: String, val ordering: Ordering, val events: List<ContentEvent>)
 
-data class ContentInstance(val name: String, val retentionPeriod: String, val themes: List<ContentTheme>)
+data class ContentInstance(
+    val name: String,
+    val retentionPeriod: String,
+    val collectionPurpose: String,
+    val themes: List<ContentTheme>,
+)
 
 sealed interface ContentViolation {
     data class InvalidManifest(val reason: String) : ContentViolation

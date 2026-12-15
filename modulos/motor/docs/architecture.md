@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.58.0 |
-| Data | 14-12-2026 |
+| Versão | 0.59.0 |
+| Data | 15-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -492,10 +492,11 @@ API pública:
 
 ```
 core/content/
-  Content.kt                 Frame, ContentEvent, ContentTheme, ContentInstance — forma exata de
-                              cada campo em decisions/0026 (transcrição do contrato de dado, com
-                              ordering/position do JSON reunidos no campo Ordering de hierarchy),
-                              ContentViolation (sealed: InvalidManifest, InvalidTheme,
+  Content.kt                 Frame, ContentEvent, ContentTheme, ContentInstance (ganha
+                              collectionPurpose, ao lado de retentionPeriod — decisions/0047) —
+                              forma exata de cada campo em decisions/0026 (transcrição do contrato
+                              de dado, com ordering/position do JSON reunidos no campo Ordering de
+                              hierarchy), ContentViolation (sealed: InvalidManifest, InvalidTheme,
                               InvalidEvent, InvalidFrame, DuplicateTagId, Hierarchy),
                               ContentImportResult
   ContentImport.kt            importContentPackage(manifestJson: String): ContentImportResult
@@ -505,6 +506,10 @@ core/content/
                               storeContentPackage(sourceFile: File, storageDirectory: File):
                               ContentImportResult, listStoredContentInstances(storageDirectory: File):
                               List<ContentInstance> — decisions/0046
+  RetentionPeriod.kt          retentionPeriodText(retentionPeriod: String): String — traduz o
+                              prazo técnico (ISO 8601 de duração, ex.: "P6M") pra frase legível em
+                              português (ex.: "6 meses"), pra exibição na tela de Consentimento —
+                              decisions/0047
 ```
 
 A leitura do arquivo ZIP fica isolada da validação do JSON —
@@ -1029,7 +1034,7 @@ nenhum limiar copiado à mão pro código do motor — ver
 escolha de consentimento lembrada entre sessões:
 [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>).
 
-Três limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
+Quatro limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
 
 - **O pacote guardado por `storeContentPackage` ainda não aparece na lista de
   `AppScreen.Navigation`.** `entries` continua vindo de `conteudoInicialDeNavegacao()`, dado de
@@ -1057,6 +1062,10 @@ Três limitações explícitas, nenhuma delas escondida atrás de dado de exempl
   já entrega isso) — é a primeira limitação acima: sem a Navegação sabendo escolher um evento real
   dentro de uma instância guardada, `AppScreen.Configuration` segue sem nenhum alcance de sessão
   real pra configurar. Registrado como pendência em [`tasks.md`](tasks.md).
+- **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
+  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Mesma causa raiz da
+  limitação acima — sem a Navegação escolhendo uma instância real, não existe `ContentInstance` de
+  onde extrair esses dois campos. Registrado como pendência em [`tasks.md`](tasks.md).
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1281,5 +1290,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.56.0 | 07-09-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o gatilho real de `AppScreen.ImportContent` e `AppScreen.Consent` no encadeamento (tabela revisada); a limitação "Consentimento e Importar conteúdo não têm gatilho real ainda" é removida, restando duas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.57.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.58.0 | 14-12-2026 | Pacote `content` ganha `ContentPackageStorage.kt` (guarda, lista e substitui pacotes importados); `AppScreen.ImportContent` passa a chamar de verdade o seletor de arquivo e essa guarda. Seção "Ponto de entrada real (MotorApp)" reescrita: duas das três limitações (Navegação sem lógica real, `SessionViewModel` nunca instanciado) corrigidas para não apontar mais pra "onde guardar o conteúdo" como causa raiz; terceira limitação nova (retomar sessão pausada) aponta pra achado novo em `findings.md`. | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
+| 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

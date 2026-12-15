@@ -67,13 +67,19 @@ internal fun testTheme(
     """.trimIndent()
 }
 
-internal fun testManifest(themes: List<String>, schemaVersion: String = "2.0.0", instanceName: String = "Instancia"): String =
+internal fun testManifest(
+    themes: List<String>,
+    schemaVersion: String = "3.0.0",
+    instanceName: String = "Instancia",
+    collectionPurpose: String = "Acompanhar o progresso e gerar o relatório individual",
+): String =
     """
         {
           "schema_version": "$schemaVersion",
           "instance": {
             "name": "$instanceName",
             "retention_period": "P6M",
+            "collection_purpose": "$collectionPurpose",
             "themes": [${themes.joinToString(",")}]
           }
         }

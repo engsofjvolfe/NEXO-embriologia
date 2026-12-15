@@ -8,14 +8,14 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "2.0.0"
+      "const": "3.0.0"
     },
     "instance": { "$ref": "#/$defs/instance" }
   },
   "$defs": {
     "instance": {
       "type": "object",
-      "required": ["name", "retention_period", "themes"],
+      "required": ["name", "retention_period", "collection_purpose", "themes"],
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -25,6 +25,10 @@
         "retention_period": {
           "type": "string",
           "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?$"
+        },
+        "collection_purpose": {
+          "type": "string",
+          "minLength": 1
         },
         "themes": {
           "type": "array",

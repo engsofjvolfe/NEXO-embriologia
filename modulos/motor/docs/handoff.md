@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.57.0 |
-| Data | 07-09-2026 |
+| Versão | 0.58.0 |
+| Data | 15-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -157,6 +157,9 @@
 - [decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) —
   gatilho de Consentimento e de Importar conteúdo no encadeamento do
   `MotorApp` decidido.
+- [decisions/0046-consentimento-informa-finalidade-e-prazo-real.md](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) —
+  campo de finalidade e tradução do prazo real pra tela de
+  Consentimento decididos (`EI-REG-09`).
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -233,5 +236,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.55.0 | 07-09-2026 | Acrescentado ponteiro para decisions/0045. | Resolução de decisions/0045 |
 | 0.56.0 | 07-09-2026 | Nenhum ponteiro novo (`tasks.md` e `decisions/0045` já citados). | Revisão de PR (revisor-testes, revisor-referencias-cruzadas) |
 | 0.57.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.58.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0046. | Resolução de decisions/0046 |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

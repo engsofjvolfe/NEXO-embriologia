@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.72.0 |
-| Data | 07-09-2026 |
+| Versão | 0.74.0 |
+| Data | 15-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,38 +48,6 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Decidir como a tela de Consentimento informa a finalidade e o
-      prazo real de retenção de dados (`EI-REG-09`) — hoje só um texto
-      de exemplo fixo, sem ligação com o dado real da instância.**
-
-      *Resumo simples:* a lei exige que, no momento em que a pessoa
-      concorda em ter os dados dela coletados, ela saiba por quanto
-      tempo esse dado vai ficar guardado e para quê. Hoje a tela de
-      Consentimento só mostra um texto pronto, escrito por quem monta
-      o conteúdo — sem nenhuma ligação com o prazo real que já existe
-      dentro do pacote de conteúdo (o campo `retention_period`).
-
-      *Detalhe técnico:* `EI-REG-09`
-      ([`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>),
-      seção 6.13) exige que o motor "informa a finalidade e o prazo no
-      momento do consentimento (EI-REG-03)". O prazo em si já é um
-      parâmetro obrigatório por instância (`retention_period`,
-      `EI-CFG-01`, já presente no contrato de dado de `concept.md`),
-      mas nunca foi ligado ao texto que `ConsentScreen.kt` exibe
-      (parâmetro `consentText`, hoje um texto de exemplo fixo, sem
-      relação com o valor real da instância — ver `ConteudoInicial.kt`).
-      `EI-REG-09` também descreve esse prazo como, em geral, atrelado
-      à "duração da atividade ou pesquisa que motivou a coleta" — o
-      que pode não ser um valor simples de mostrar (diferente de, por
-      exemplo, "6 meses" fixo), exigindo desenho e pesquisa próprios de
-      como comunicar isso, possivelmente uma ADR nova — não é ajuste
-      pontual de texto.
-      [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>)
-      decide só *quando* a tela de Consentimento aparece, nunca *o que*
-      ela precisa comunicar — ponto já registrado como fora do alcance
-      daquela ADR (Consequências, item 2), agora com nota de
-      acompanhamento apontando pra esta pendência.
-
 - [ ] **Decidir onde o conteúdo importado (`ContentInstance`) fica
       guardado no aparelho entre uma abertura do aplicativo e outra.**
       Ver
@@ -87,8 +55,9 @@ Convenção dos códigos citados aqui:
       e, mesma lacuna, [architecture.md, pacote `content`](<architecture.md#pacote-content--desenho-interno>)
       (reimportação de instância já existente). Bloqueia também a
       exibição real de imagem de fotograma (decisions/0038, ponto 4), o
-      teste da tela "Referência" e a ligação de `SessionViewModel` à
-      tela de jogo, as duas pendências seguintes.
+      teste da tela "Referência", a ligação de `SessionViewModel` à
+      tela de jogo, e a ligação da tela de Consentimento à finalidade e
+      ao prazo reais (decisions/0046), as três pendências seguintes.
 
 - [ ] **Ligar `SessionViewModel` de verdade à tela de jogo dentro de
       `MotorApp.kt` — hoje a interação de jogo e os números da tela de
@@ -149,6 +118,24 @@ Convenção dos códigos citados aqui:
       evento anterior"). Achado na revisão de PR (revisor-testes);
       investigação completa em
       [analysis.md](<analysis.md#2026-09-03-fundamentacao-em-documento-dos-quatro-pontos-do-revisor-testes>).
+
+- [ ] **Ligar a tela de Consentimento de verdade à finalidade
+      (`collection_purpose`) e ao prazo (`retention_period`) reais da
+      instância carregada — hoje ainda mostra texto de exemplo fixo.**
+
+      *Resumo simples:* o campo de finalidade e a função que traduz o
+      prazo técnico pra frase legível já existem (decisions/0046), mas
+      `ConsentScreen.kt` ainda não os recebe — continua mostrando o
+      texto de exemplo de sempre.
+
+      *Detalhe técnico:* bloqueada pela pendência acima ("Decidir onde
+      o conteúdo importado fica guardado"), mesma causa raiz da
+      pendência "Ligar `SessionViewModel` de verdade...": `MotorApp()`
+      nunca chega a ter um `ContentInstance` real em mãos — as funções
+      `conteudoInicialDe*()` entregam estado de tela já pronto, não um
+      `ContentInstance`. Ligar antes disso exigiria o mesmo tipo de
+      contorno provisório, sem base em documento já decidido, que a
+      pendência do `SessionViewModel` já evita.
 
 - [ ] **Avaliar importação parcial de conteúdo (só um tema ou evento
       novo, sem reimportar a instância inteira).**
@@ -764,6 +751,12 @@ Convenção dos códigos citados aqui:
       bloqueante, sempre reversível, na tela de Configuração da sessão.
       Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest`
       (97 testes) e `gradlew :app:assembleDebug`, `BUILD SUCCESSFUL`.
+- [x] **Decidir como a tela de Consentimento informa a finalidade e o
+      prazo real de retenção de dados (`EI-REG-09`).** Resolvido — ver
+      [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>).
+      Ligar isso de verdade à tela de Consentimento segue como
+      pendência própria, acima. Testado ao vivo: `gradlew :core:test
+      :app:testDebugUnitTest :app:assembleDebug`, `BUILD SUCCESSFUL`.
 
 ## Referências
 
@@ -884,5 +877,7 @@ como mudança de conteúdo real. -->
 | 0.70.0 | 07-09-2026 | Pendência "Decidir o gatilho de Consentimento e de Importar conteúdo" resolvida — movida para Resolvidas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.71.0 | 07-09-2026 | Pendência nova "Decidir como a tela de Consentimento informa a finalidade e o prazo real de retenção de dados (EI-REG-09)" acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas), decisions/0045 |
 | 0.72.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.73.0 | 15-12-2026 | Pendência "Decidir como a tela de Consentimento informa a finalidade e o prazo real..." resolvida — movida para Resolvidas. Pendência nova "Ligar a tela de Consentimento de verdade à finalidade e ao prazo reais" acrescentada, bloqueada pela mesma causa raiz da pendência "Ligar `SessionViewModel` de verdade...". Lista de bloqueio da pendência do conteúdo importado atualizada. | Resolução de [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) |
+| 0.74.0 | 15-12-2026 | Item resolvido "Decidir como a tela de Consentimento informa a finalidade..." ganha a confirmação de teste ao vivo, que faltava. | Suíte completa rodada de verdade (`:core:test :app:testDebugUnitTest :app:assembleDebug`), revelando um ajuste de fixture necessário em `SessionViewModelTest.kt` |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

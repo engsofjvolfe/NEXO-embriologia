@@ -12,7 +12,7 @@ import org.nexo.motor.core.hierarchy.Ordering
 import org.nexo.motor.core.hierarchy.Theme as HierarchyTheme
 import org.nexo.motor.core.hierarchy.validate as validateHierarchy
 
-private const val SUPPORTED_SCHEMA_VERSION = "2.0.0"
+private const val SUPPORTED_SCHEMA_VERSION = "3.0.0"
 private val RETENTION_PERIOD_PATTERN = Regex("^P(?!\$)(\\d+Y)?(\\d+M)?(\\d+D)?\$")
 private val TAG_ID_PATTERN = Regex("^[0-9A-F]+\$")
 
@@ -38,6 +38,7 @@ fun importContentPackage(manifestJson: String): ContentImportResult {
 
     val name = instanceObject["name"].asStringOrNull()
     val retentionPeriod = instanceObject["retention_period"].asStringOrNull()
+    val collectionPurpose = instanceObject["collection_purpose"].asStringOrNull()
     val themesJson = instanceObject["themes"] as? JsonArray
 
     val instanceErrors = mutableListOf<String>()
@@ -45,6 +46,7 @@ fun importContentPackage(manifestJson: String): ContentImportResult {
     if (retentionPeriod == null || !RETENTION_PERIOD_PATTERN.matches(retentionPeriod)) {
         instanceErrors += "\"retention_period\" ausente ou não bate com o padrão ISO 8601 de duração"
     }
+    if (collectionPurpose.isNullOrEmpty()) instanceErrors += "\"collection_purpose\" ausente"
     if (themesJson == null || themesJson.isEmpty()) instanceErrors += "\"themes\" ausente ou vazio"
 
     if (instanceErrors.isNotEmpty()) {
@@ -55,7 +57,12 @@ fun importContentPackage(manifestJson: String): ContentImportResult {
     val themes = themesJson!!.mapIndexed { i, themeJson -> parseTheme(themeJson, "instance.themes[$i]", violations) }
         .filterNotNull()
 
-    val instance = ContentInstance(name = name!!, retentionPeriod = retentionPeriod!!, themes = themes)
+    val instance = ContentInstance(
+        name = name!!,
+        retentionPeriod = retentionPeriod!!,
+        collectionPurpose = collectionPurpose!!,
+        themes = themes,
+    )
 
     violations += duplicateTagIdViolations(instance)
     violations += validateHierarchy(instance.toHierarchyInstance()).map { ContentViolation.Hierarchy(it) }

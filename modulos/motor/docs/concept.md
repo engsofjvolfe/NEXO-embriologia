@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Concept |
-| Versão | 0.9.0 |
-| Data | 31-08-2026 |
+| Versão | 0.10.0 |
+| Data | 15-12-2026 |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
 > deve se comportar. É sempre o primeiro passo do módulo, com código
@@ -160,25 +160,41 @@ vizinhas, na síntese de fim de sessão sem pulo; por isso é sempre
 exigido, mesmo quando `confirmation_text` não é. Motivo completo:
 [decisions/0021](<../decisions/0021-quem-monta-o-texto-de-resumo-e-sintese.md>).
 
-O valor de `schema_version` é `2.0.0`. O campo novo `summary_fragment`
-(ver abaixo) é obrigatório, então um pacote de conteúdo válido na
-versão anterior deixa de ser válido sem alteração — mudança que quebra
-compatibilidade, por isso o número maior sobe, não só o do meio
-(convenção SemVer, já usada em todo o projeto — ver
-[modulos/README.md](../../README.md)). Esse campo extrapola o que o
-Projeto Detalhado (PD-IMP-01, aprovado, imutável) fixa — legítimo
-porque este `concept.md`, não aquele documento, é quem evolui o
-contrato de dado (ver nota acima, "Fonte única"); PD-IMP-01 continua
-correto para a versão que ele descreve. Motivo completo da mudança,
-com as alternativas descartadas antes de chegar nela:
-[decisions/0021](<../decisions/0021-quem-monta-o-texto-de-resumo-e-sintese.md>).
+O campo `collection_purpose`, em `instance`, descreve a finalidade
+real da coleta de dados que identificam quem joga naquela instância —
+texto livre, escrito por quem monta o conteúdo, ao lado do prazo de
+retenção (`retention_period`) já existente. Os dois juntos atendem
+`EI-REG-09`
+([`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>),
+seção 6.13): informar a finalidade e o prazo no momento do
+consentimento. Motivo completo, alternativas descartadas antes de
+chegar nela:
+[decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>).
+
+O valor de `schema_version` é `3.0.0`. Dois campos obrigatórios,
+acrescentados em rodadas diferentes, forçaram essa versão subir:
+`summary_fragment` (ver acima) e, agora, `collection_purpose` — cada
+um tornando inválido, sem nenhuma alteração, um pacote de conteúdo que
+já era válido na versão anterior — mudança que quebra compatibilidade,
+por isso o número maior sobe, não só o do meio (convenção SemVer, já
+usada em todo o projeto — ver [modulos/README.md](../../README.md)).
+Os dois campos extrapolam o que o Projeto Detalhado (PD-IMP-01,
+aprovado, imutável) fixa — legítimo porque este `concept.md`, não
+aquele documento, é quem evolui o contrato de dado (ver nota acima,
+"Fonte única"); PD-IMP-01 continua correto para a versão que ele
+descreve. Motivo completo de cada mudança, com as alternativas
+descartadas antes de chegar em cada uma:
+[decisions/0021](<../decisions/0021-quem-monta-o-texto-de-resumo-e-sintese.md>)
+(`summary_fragment`) e
+[decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>)
+(`collection_purpose`).
 
 ```yaml
-schema_version: "2.0.0"
+schema_version: "3.0.0"
 
 instance:
   type: object
-  required: [name, retention_period, themes]
+  required: [name, retention_period, collection_purpose, themes]
   properties:
     name:
       type: string
@@ -186,6 +202,9 @@ instance:
     retention_period:
       type: string
       pattern: '^P(?!$)(\d+Y)?(\d+M)?(\d+D)?$'
+    collection_purpose:
+      type: string
+      minLength: 1
     themes:
       type: array
       minItems: 1
@@ -286,5 +305,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.7.0 | 30-08-2026 | Corrigidas duas frases desatualizadas: a aparência visual (cor, fonte, layout) não estava mais "sem decisão" desde [decisions/0035](<../decisions/0035-sistema-visual-cor-tipografia-forma-contraste.md>) e `design/wireframe.md`, mas o texto ainda dizia isso, em dois lugares (seção Escopo e tabela da seção Fluxo). | Auditoria de leitura completa antes da tarefa do protótipo navegável |
 | 0.8.0 | 31-08-2026 | Corrigida frase que ainda dizia "o passo final do método... segue como pendência" — o protótipo navegável e a avaliação heurística, resolvidos na mesma tarefa que escreveu a versão anterior deste documento, nunca tinham sido refletidos aqui. | Achado na revisão de PR (revisor-visao-de-conjunto) |
 | 0.9.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.10.0 | 15-12-2026 | `schema_version` do contrato de dado sobe de `2.0.0` para `3.0.0`: campo novo `collection_purpose`, obrigatório, em `instance` — mudança que quebra compatibilidade com pacotes de conteúdo já válidos na versão anterior. | Resolução de [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

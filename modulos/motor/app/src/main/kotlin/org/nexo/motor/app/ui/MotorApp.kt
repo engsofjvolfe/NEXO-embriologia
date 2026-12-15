@@ -1,6 +1,9 @@
 package org.nexo.motor.app.ui
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
@@ -13,9 +16,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
+import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.session.deleteSessionState
 import org.nexo.motor.core.session.loadSessionState
 import java.io.File
+
+// decisions/0046: diretório privado do aplicativo onde cada pacote de conteúdo já importado fica
+// guardado, um arquivo por instância -- core/content só sabe "guardar num diretório", decidir
+// que diretório é esse (área privada, decisions/0046 Contexto) é responsabilidade daqui.
+private const val CONTENT_PACKAGES_DIRECTORY_NAME = "pacotes-de-conteudo"
+
+internal fun contentPackagesDirectory(context: Context): File =
+    File(context.filesDir, CONTENT_PACKAGES_DIRECTORY_NAME)
+
+// O seletor de arquivo (ACTION_OPEN_DOCUMENT, DA-IMP-04) devolve um Uri de conteúdo, nunca um File
+// direto -- core só sabe trabalhar com java.io.File (decisions/0046, decisão 2), então o conteúdo
+// do Uri escolhido precisa ser copiado pra um arquivo temporário antes de chamar storeContentPackage.
+internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScreenResult {
+    val arquivoTemporario = File.createTempFile("pacote-de-conteudo-", ".zip", context.cacheDir)
+    context.contentResolver.openInputStream(uri)?.use { entrada ->
+        arquivoTemporario.outputStream().use { saida -> entrada.copyTo(saida) }
+    }
+
+    val resultado = storeContentPackage(arquivoTemporario, contentPackagesDirectory(context))
+    arquivoTemporario.delete()
+
+    return if (resultado.instance != null) {
+        ImportScreenResult.Accepted
+    } else {
+        ImportScreenResult.Rejected(resultado.violations.map { it.toDisplayText() })
+    }
+}
 
 /**
  * Ponto de entrada real das telas do motor -- decide, ao abrir, entre sessão pausada
@@ -66,6 +97,12 @@ fun MotorApp() {
     var idleThresholdText by remember { mutableStateOf("") }
     // decisions/0045: null enquanto ninguém marcou "lembrar minha escolha" ainda.
     val rememberedConsent by consentChoiceFlow(context).collectAsState(initial = null)
+    var importResult by remember { mutableStateOf<ImportScreenResult?>(null) }
+    val importDocumentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importResult = importPickedContentPackage(context, uri)
+        }
+    }
 
     when (val screen = current) {
         is AppScreen.Paused -> PausedSessionScreen(
@@ -84,11 +121,14 @@ fun MotorApp() {
             onSearchTextChanged = {},
             entries = conteudoInicialDeNavegacao(),
             onEntryClicked = { current = AppScreen.Configuration },
-            onImportContentRequested = { current = AppScreen.ImportContent },
+            onImportContentRequested = {
+                importResult = null
+                current = AppScreen.ImportContent
+            },
         )
         AppScreen.ImportContent -> ImportContentScreen(
-            result = null,
-            onSelectFileRequested = {},
+            result = importResult,
+            onSelectFileRequested = { importDocumentLauncher.launch(arrayOf("application/zip")) },
             onBackRequested = { current = AppScreen.Navigation },
         )
         AppScreen.Configuration -> SessionConfigurationScreen(

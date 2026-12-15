@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.58.0 |
+| Versão | 0.59.0 |
 | Data | 15-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -493,7 +493,7 @@ API pública:
 ```
 core/content/
   Content.kt                 Frame, ContentEvent, ContentTheme, ContentInstance (ganha
-                              collectionPurpose, ao lado de retentionPeriod — decisions/0046) —
+                              collectionPurpose, ao lado de retentionPeriod — decisions/0047) —
                               forma exata de cada campo em decisions/0026 (transcrição do contrato
                               de dado, com ordering/position do JSON reunidos no campo Ordering de
                               hierarchy), ContentViolation (sealed: InvalidManifest, InvalidTheme,
@@ -502,24 +502,28 @@ core/content/
   ContentImport.kt            importContentPackage(manifestJson: String): ContentImportResult
   ContentPackageArchive.kt    ContentPackageArchive (Closeable, abre um ZipFile),
                               readManifest(): String, readImage(path: String): ByteArray
+  ContentPackageStorage.kt    sanitizeInstanceFileName(instanceName: String): String,
+                              storeContentPackage(sourceFile: File, storageDirectory: File):
+                              ContentImportResult, listStoredContentInstances(storageDirectory: File):
+                              List<ContentInstance> — decisions/0046
   RetentionPeriod.kt          retentionPeriodText(retentionPeriod: String): String — traduz o
                               prazo técnico (ISO 8601 de duração, ex.: "P6M") pra frase legível em
                               português (ex.: "6 meses"), pra exibição na tela de Consentimento —
-                              decisions/0046
+                              decisions/0047
 ```
 
 A leitura do arquivo ZIP fica isolada da validação do JSON —
 `importContentPackage` recebe o texto do manifesto já lido, sem saber
 que ele veio de um arquivo compactado. Mesma separação de assunto já
 usada entre `SessionState.kt` (lógica pura) e
-`SessionStatePersistence.kt` (E/S em arquivo). Cada chamada processa um
-único arquivo e devolve uma única instância (completa) ou nenhuma —
-nunca mescla conteúdo de mais de uma importação; decidir o que fazer
-quando um nome de instância já existente é reimportado fica fora deste
-pacote, numa camada de armazenamento ainda não desenhada — mesma
-lacuna registrada em ["Ponto de entrada real
-(MotorApp)"](#ponto-de-entrada-real-motorapp), abaixo, e como pendência
-em [`tasks.md`](tasks.md).
+`SessionStatePersistence.kt` (E/S em arquivo). Cada chamada de
+`importContentPackage` processa um único arquivo e devolve uma única
+instância (completa) ou nenhuma — nunca mescla conteúdo de mais de uma
+importação; o que fazer quando um nome de instância já existente é
+reimportado (`storeContentPackage` substitui o pacote guardado) e onde
+os pacotes já importados ficam guardado entre uma abertura do
+aplicativo e outra são responsabilidade de `ContentPackageStorage.kt`,
+acima — ver [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>).
 
 Testado com `kotlin-test` + JUnit Jupiter, mesma ferramenta já fixada
 em [decisions/0005](<../decisions/0005-abordagem-de-teste-do-nucleo-do-motor.md>)
@@ -1010,7 +1014,11 @@ O gatilho de `AppScreen.ImportContent` e de `AppScreen.Consent`, incluindo o mec
 escolha de consentimento entre sessões, foi decidido em
 [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) — substitui a
 limitação "Consentimento e Importar conteúdo não têm gatilho real ainda", registrada mais abaixo em
-versões anteriores deste documento.
+versões anteriores deste documento. `AppScreen.ImportContent` chama de verdade o seletor de arquivo
+do Android (`ActivityResultContracts.OpenDocument`) e `storeContentPackage` (`core/content`,
+decisions/0046) — o pacote escolhido é validado e guardado de fato, com o resultado real
+(`ImportScreenResult.Accepted`/`Rejected`) mostrado na tela, em vez do `onSelectFileRequested = {}`
+vazio de antes.
 
 O rótulo "continuar (fim de sessão)" descreve o comportamento de hoje, não uma regra fixa: o botão
 "Continuar"/"Ver resultado" sempre leva ao Resultado, porque `MotorApp()` ainda não distingue
@@ -1026,29 +1034,38 @@ nenhum limiar copiado à mão pro código do motor — ver
 escolha de consentimento lembrada entre sessões:
 [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>).
 
-Três limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
+Quatro limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
 
-- **Retomar uma sessão pausada não reconstrói a sessão de verdade ainda, e o pacote aceito por
-  `AppScreen.ImportContent` ainda não aparece na lista de `AppScreen.Navigation`.** O botão
-  "Retomar" de `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o
-  `SessionViewModel` a partir do `SessionState` já lido do arquivo — falta a pergunta ainda sem
-  resposta de onde o conteúdo já importado (`ContentInstance`) fica guardado no aparelho entre uma
-  abertura do aplicativo e outra, sem a qual não dá pra montar o `SessionViewModel` de volta
-  (`instance` é parâmetro obrigatório do construtor, decisions/0026) nem pra listar o que já foi
-  importado. Registrado como pendência em [`tasks.md`](tasks.md).
+- **O pacote guardado por `storeContentPackage` ainda não aparece na lista de
+  `AppScreen.Navigation`.** `entries` continua vindo de `conteudoInicialDeNavegacao()`, dado de
+  exemplo fixo (`ConteudoInicial.kt`, decisions/0042) — a Navegação ainda não tem nenhuma lógica
+  real de percorrer a hierarquia (instância → tema → evento) nem de reagir a toque pra expandir um
+  nível; `onEntryClicked` ignora qual entrada foi tocada. Resolver onde o conteúdo fica guardado
+  ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)) não resolve,
+  sozinho, essa lógica de navegação ainda inexistente. Registrado como pendência em
+  [`tasks.md`](tasks.md).
+- **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
+  `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
+  partir do `SessionState` já lido do arquivo: `SessionState` (decisions/0027) não guarda a que
+  instância a sessão pertence, e `SessionConfiguration` (`core/report`) nunca é persistida — as
+  duas faltas juntas, não a falta de um lugar pra guardar o conteúdo (já resolvida em
+  decisions/0046), impedem montar o `SessionViewModel` de volta (`instance`/`configuration`,
+  parâmetros obrigatórios do construtor, decisions/0026). Achado completo em
+  [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
+  registrado como pendência em [`tasks.md`](tasks.md).
 - **`SessionViewModel` nunca é instanciado dentro de `MotorApp()` — a interação de jogo e o
   resultado exibido são demonstração, não a lógica real da sessão.** `AppScreen.Game` chama
   `SessionGameScreen` com `onScreenAcknowledged`/`onSkipRequested` vazios (nenhum efeito real
   sobre uma tentativa), e `AppScreen.Result` sempre mostra `errorCount = 0`, `skipCount = 0`,
   `pauseCount = 0`, fixos, em vez de vir do registro real da sessão (`core/session`, já escrito e
-  testado). Mesma causa raiz da primeira limitação acima: montar um `SessionViewModel` de verdade
-  exige um `ContentInstance` real (decisions/0026), que só existe depois de resolvida a pendência
-  sobre onde o conteúdo importado fica guardado no aparelho. Registrado como pendência em
-  [`tasks.md`](tasks.md).
+  testado). A causa raiz já não é a ausência de um `ContentInstance` real (`storeContentPackage`
+  já entrega isso) — é a primeira limitação acima: sem a Navegação sabendo escolher um evento real
+  dentro de uma instância guardada, `AppScreen.Configuration` segue sem nenhum alcance de sessão
+  real pra configurar. Registrado como pendência em [`tasks.md`](tasks.md).
 - **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
-  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0046).** Mesma causa raiz das duas
-  limitações acima — falta o mesmo `ContentInstance` real. Registrado como pendência em
-  [`tasks.md`](tasks.md).
+  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Mesma causa raiz da
+  limitação acima — sem a Navegação escolhendo uma instância real, não existe `ContentInstance` de
+  onde extrair esses dois campos. Registrado como pendência em [`tasks.md`](tasks.md).
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1272,6 +1289,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.55.0 | 03-09-2026 | Pacote `connectivity` ganha o tipo `Radio` (core) e o mecanismo de aviso de rádio desligado: `RadioStateListener`, checagem de `isEnabled` e receptor de notificação de sistema em `MainActivity` (NFC) e `BleAccessoryService` (Bluetooth). | Resolução de [decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>) |
 | 0.56.0 | 07-09-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o gatilho real de `AppScreen.ImportContent` e `AppScreen.Consent` no encadeamento (tabela revisada); a limitação "Consentimento e Importar conteúdo não têm gatilho real ainda" é removida, restando duas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.57.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
-| 0.58.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`. Seção "Ponto de entrada real (MotorApp)" ganha terceira limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais. | Resolução de [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) |
+| 0.58.0 | 14-12-2026 | Pacote `content` ganha `ContentPackageStorage.kt` (guarda, lista e substitui pacotes importados); `AppScreen.ImportContent` passa a chamar de verdade o seletor de arquivo e essa guarda. Seção "Ponto de entrada real (MotorApp)" reescrita: duas das três limitações (Navegação sem lógica real, `SessionViewModel` nunca instanciado) corrigidas para não apontar mais pra "onde guardar o conteúdo" como causa raiz; terceira limitação nova (retomar sessão pausada) aponta pra achado novo em `findings.md`. | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
+| 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

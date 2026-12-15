@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.14.0 |
-| Data | 07-09-2026 |
+| Versão | 0.15.0 |
+| Data | 14-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -400,6 +400,34 @@ marcada (`onContinueRequested(given, rememberChoice)`, antes só `onContinueRequ
 ao vivo: `gradlew :app:testDebugUnitTest --tests "org.nexo.motor.app.ui.ConsentScreenTest"` e suíte
 completa (`:core:test :app:testDebugUnitTest`), `BUILD SUCCESSFUL`.
 
+### <a id="2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida"></a>2026-12-14 — Retomar uma sessão pausada também depende de `SessionConfiguration`, nunca persistida
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* mesmo depois de decidir onde o pacote de conteúdo importado fica guardado
+([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)), reconstruir de
+verdade uma sessão pausada continua impossível — falta um segundo dado, nunca guardado em disco: a
+configuração que a pessoa escolheu ao iniciar aquela sessão (quais eventos, ponto de início,
+limiares de dica e de pular, tempo de ociosidade).
+
+*Detalhe técnico:*
+- O construtor de `SessionViewModel` ([decisions/0026](<../decisions/0026-forma-de-sessionstate-tipos-de-content-e-construtor-do-viewmodel.md>))
+  exige, além de `initialState` e `instance`, uma `SessionConfiguration` (`core/report/Report.kt`)
+  — sem ela, não existe como saber se pular está disponível em cada evento, nem os limiares de
+  dica/estudo, nem o tempo de ociosidade da sessão que está sendo retomada.
+- `SessionStatePersistence.kt` ([decisions/0010](<../decisions/0010-persistencia-do-estado-de-sessao-pausada.md>))
+  grava e lê só `SessionState` — nunca `SessionConfiguration`. Nenhum outro arquivo do módulo grava
+  essa configuração em lugar nenhum.
+- `SessionState` ([decisions/0027](<../decisions/0027-sessionstate-referencia-o-evento-atual-pelo-nome.md>))
+  também não guarda a que instância de conteúdo a sessão pertence (`instanceName` ou equivalente)
+  — mesmo com o pacote de conteúdo já localizável em disco depois de `decisions/0046`, não há campo
+  nenhum, no estado persistido, que diga qual pacote reabrir.
+- As duas faltas juntas — não só a ausência de `SessionConfiguration`, mas também a falta de
+  referência à instância dentro de `SessionState` — são o que impede `MotorApp.kt` de reconstruir o
+  `SessionViewModel` no botão "Retomar" de `PausedSessionScreen` hoje. Resolver isso fica como
+  pendência própria, registrada em `tasks.md`, fora do alcance de
+  [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -425,5 +453,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.12.0 | 03-09-2026 | Dois achados novos: "Conteúdo de exemplo não varia a disponibilidade de pular entre eventos" e "Dois valores de preenchimento sem significado real aparecem quando a lista de exemplo está vazia". | Achados na revisão final de PR (revisor-visao-de-conjunto, revisor-valores-fixos) |
 | 0.13.0 | 07-09-2026 | Achado "'Continuar' da tela de Consentimento bloqueia a sessão inteira sem aceitar os termos" acrescentado. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) tornou a tela alcançável de verdade pela primeira vez |
 | 0.14.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.15.0 | 14-12-2026 | Achado "Retomar uma sessão pausada também depende de `SessionConfiguration`, nunca persistida" acrescentado. | Pesquisa para resolução da pendência "Decidir onde o conteúdo importado fica guardado" |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

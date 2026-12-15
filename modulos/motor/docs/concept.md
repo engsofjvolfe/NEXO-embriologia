@@ -169,7 +169,7 @@ retenção (`retention_period`) já existente. Os dois juntos atendem
 seção 6.13): informar a finalidade e o prazo no momento do
 consentimento. Motivo completo, alternativas descartadas antes de
 chegar nela:
-[decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>).
+[decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>).
 
 O valor de `schema_version` é `3.0.0`. Dois campos obrigatórios,
 acrescentados em rodadas diferentes, forçaram essa versão subir:
@@ -186,7 +186,7 @@ descreve. Motivo completo de cada mudança, com as alternativas
 descartadas antes de chegar em cada uma:
 [decisions/0021](<../decisions/0021-quem-monta-o-texto-de-resumo-e-sintese.md>)
 (`summary_fragment`) e
-[decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>)
+[decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>)
 (`collection_purpose`).
 
 ```yaml
@@ -305,6 +305,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.7.0 | 30-08-2026 | Corrigidas duas frases desatualizadas: a aparência visual (cor, fonte, layout) não estava mais "sem decisão" desde [decisions/0035](<../decisions/0035-sistema-visual-cor-tipografia-forma-contraste.md>) e `design/wireframe.md`, mas o texto ainda dizia isso, em dois lugares (seção Escopo e tabela da seção Fluxo). | Auditoria de leitura completa antes da tarefa do protótipo navegável |
 | 0.8.0 | 31-08-2026 | Corrigida frase que ainda dizia "o passo final do método... segue como pendência" — o protótipo navegável e a avaliação heurística, resolvidos na mesma tarefa que escreveu a versão anterior deste documento, nunca tinham sido refletidos aqui. | Achado na revisão de PR (revisor-visao-de-conjunto) |
 | 0.9.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
-| 0.10.0 | 15-12-2026 | `schema_version` do contrato de dado sobe de `2.0.0` para `3.0.0`: campo novo `collection_purpose`, obrigatório, em `instance` — mudança que quebra compatibilidade com pacotes de conteúdo já válidos na versão anterior. | Resolução de [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) |
+| 0.10.0 | 15-12-2026 | `schema_version` do contrato de dado sobe de `2.0.0` para `3.0.0`: campo novo `collection_purpose`, obrigatório, em `instance` — mudança que quebra compatibilidade com pacotes de conteúdo já válidos na versão anterior. | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

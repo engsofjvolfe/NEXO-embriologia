@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.59.0 |
+| Versão | 0.61.0 |
 | Data | 15-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -157,7 +157,10 @@
 - [decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) —
   gatilho de Consentimento e de Importar conteúdo no encadeamento do
   `MotorApp` decidido.
-- [decisions/0046-consentimento-informa-finalidade-e-prazo-real.md](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) —
+- [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) —
+  onde o pacote de conteúdo importado fica guardado no aparelho
+  decidido, com a ligação real do seletor de arquivo.
+- [decisions/0047-consentimento-informa-finalidade-e-prazo-real.md](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) —
   campo de finalidade e tradução do prazo real pra tela de
   Consentimento decididos (`EI-REG-09`).
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -236,7 +239,9 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.55.0 | 07-09-2026 | Acrescentado ponteiro para decisions/0045. | Resolução de decisions/0045 |
 | 0.56.0 | 07-09-2026 | Nenhum ponteiro novo (`tasks.md` e `decisions/0045` já citados). | Revisão de PR (revisor-testes, revisor-referencias-cruzadas) |
 | 0.57.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
-| 0.58.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0046. | Resolução de decisions/0046 |
-| 0.59.0 | 15-12-2026 | Nenhum ponteiro novo (decisions/0046 já citada). | Confirmação de teste ao vivo acrescentada ao item resolvido em `tasks.md`, fechando a tarefa |
+| 0.58.0 | 14-12-2026 | Acrescentado ponteiro para decisions/0046. | Resolução de [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
+| 0.59.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0047. | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) |
+| 0.60.0 | 15-12-2026 | Nenhum ponteiro novo (decisions/0047 já citada). | Confirmação de teste ao vivo acrescentada ao item resolvido em `tasks.md`; ADR renumerada de 0046 para 0047 ao mesclar `develop`, por colisão de número com decisions/0046-armazenamento-do-conteudo-importado.md |
+| 0.61.0 | 15-12-2026 | Nenhum ponteiro novo (`tasks.md` já citada). | Suíte completa (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`) rodada de novo após a mescla, `BUILD SUCCESSFUL` — `ContentTestFixtures.kt` (reaproveitado por três arquivos de teste de `core`) e `ImportPickedContentPackageTest.kt` (de `develop`) ajustados pro campo `collection_purpose` e `schema_version` `3.0.0` novos |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

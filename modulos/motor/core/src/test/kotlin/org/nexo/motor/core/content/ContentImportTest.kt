@@ -9,65 +9,9 @@ import org.nexo.motor.core.hierarchy.Ordering
 
 class ContentImportTest {
 
-    private fun frame(tagId: String, image: String = "img.png", summaryFragment: String? = "fragmento de resumo") =
-        """{"tag_id": "$tagId", "image": "$image"${summaryFragment?.let { ", \"summary_fragment\": \"$it\"" } ?: ""}}"""
-
-    private fun event(
-        name: String,
-        ordering: String = "standalone",
-        position: Int? = null,
-        hintEnabled: Boolean = false,
-        hintContent: String? = null,
-        frames: List<String> = listOf(frame("01")),
-    ): String {
-        val positionField = position?.let { "\"position\": $it," } ?: ""
-        val hintContentField = hintContent?.let { "\"hint_content\": \"$it\"," } ?: ""
-        return """
-            {
-              "name": "$name",
-              "ordering": "$ordering",
-              $positionField
-              "zero_mark": { "image": "zero.png" },
-              "hint_enabled": $hintEnabled,
-              $hintContentField
-              "frames": [${frames.joinToString(",")}]
-            }
-        """.trimIndent()
-    }
-
-    private fun theme(
-        name: String,
-        ordering: String = "standalone",
-        position: Int? = null,
-        events: List<String> = listOf(event("Evento 1")),
-    ): String {
-        val positionField = position?.let { "\"position\": $it," } ?: ""
-        return """
-            {
-              "name": "$name",
-              "ordering": "$ordering",
-              $positionField
-              "events": [${events.joinToString(",")}]
-            }
-        """.trimIndent()
-    }
-
-    private fun manifest(themes: List<String>, schemaVersion: String = "3.0.0"): String =
-        """
-            {
-              "schema_version": "$schemaVersion",
-              "instance": {
-                "name": "Instancia",
-                "retention_period": "P6M",
-                "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
-                "themes": [${themes.joinToString(",")}]
-              }
-            }
-        """.trimIndent()
-
     @Test
     fun `importContentPackage devolve instancia valida quando o manifesto bate com o contrato`() {
-        val result = importContentPackage(manifest(listOf(theme("Tema A"))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A"))))
 
         assertTrue(result.violations.isEmpty())
         val instance = result.instance!!
@@ -84,10 +28,10 @@ class ContentImportTest {
     @Test
     fun `importContentPackage aceita eventos e temas com ordering ordered e posicao contigua`() {
         val eventos = listOf(
-            event("Evento 1", ordering = "ordered", position = 1),
-            event("Evento 2", ordering = "ordered", position = 2, frames = listOf(frame("02"))),
+            testEvent("Evento 1", ordering = "ordered", position = 1),
+            testEvent("Evento 2", ordering = "ordered", position = 2, frames = listOf(testFrame("02"))),
         )
-        val result = importContentPackage(manifest(listOf(theme("Tema A", ordering = "ordered", position = 1, events = eventos))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", ordering = "ordered", position = 1, events = eventos))))
 
         assertTrue(result.violations.isEmpty())
         assertEquals(Ordering.Ordered(1), result.instance!!.themes.first().ordering)
@@ -100,12 +44,12 @@ class ContentImportTest {
     @Test
     fun `importContentPackage aceita eventos com posicao completa mesmo escritos fora de ordem no arquivo`() {
         val eventos = listOf(
-            event("Evento 1", ordering = "ordered", position = 1, frames = listOf(frame("01"))),
-            event("Evento 3", ordering = "ordered", position = 3, frames = listOf(frame("03"))),
-            event("Evento 2", ordering = "ordered", position = 2, frames = listOf(frame("02"))),
+            testEvent("Evento 1", ordering = "ordered", position = 1, frames = listOf(testFrame("01"))),
+            testEvent("Evento 3", ordering = "ordered", position = 3, frames = listOf(testFrame("03"))),
+            testEvent("Evento 2", ordering = "ordered", position = 2, frames = listOf(testFrame("02"))),
         )
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = eventos))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = eventos))))
 
         assertTrue(result.violations.isEmpty())
         assertEquals(3, result.instance!!.themes.first().events.size)
@@ -121,7 +65,7 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage rejeita schema_version incompativel`() {
-        val result = importContentPackage(manifest(listOf(theme("Tema A")), schemaVersion = "0.1.0"))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A")), schemaVersion = "0.1.0"))
 
         assertNull(result.instance)
         val violation = result.violations.single() as ContentViolation.InvalidManifest
@@ -130,7 +74,7 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage rejeita schema_version 1_0_0, versao anterior sem summary_fragment obrigatorio`() {
-        val result = importContentPackage(manifest(listOf(theme("Tema A")), schemaVersion = "1.0.0"))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A")), schemaVersion = "1.0.0"))
 
         assertNull(result.instance)
         val violation = result.violations.single() as ContentViolation.InvalidManifest
@@ -155,7 +99,7 @@ class ContentImportTest {
                 "name": "Instancia",
                 "retention_period": "6 meses",
                 "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
-                "themes": [${theme("Tema A")}]
+                "themes": [${testTheme("Tema A")}]
               }
             }
         """.trimIndent()
@@ -175,7 +119,7 @@ class ContentImportTest {
               "instance": {
                 "name": "Instancia",
                 "retention_period": "P6M",
-                "themes": [${theme("Tema A")}]
+                "themes": [${testTheme("Tema A")}]
               }
             }
         """.trimIndent()
@@ -196,7 +140,7 @@ class ContentImportTest {
                 "name": 123,
                 "retention_period": "P6M",
                 "collection_purpose": "Acompanhar o progresso e gerar o relatório individual",
-                "themes": [${theme("Tema A")}]
+                "themes": [${testTheme("Tema A")}]
               }
             }
         """.trimIndent()
@@ -210,9 +154,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage recusa o pacote inteiro quando um tema vem invalido, mesmo com outro tema correto`() {
-        val temaSemOrdering = """{"name": "Tema invalido", "events": [${event("Evento 1")}]}"""
+        val temaSemOrdering = """{"name": "Tema invalido", "events": [${testEvent("Evento 1")}]}"""
 
-        val result = importContentPackage(manifest(listOf(temaSemOrdering, theme("Tema valido"))))
+        val result = importContentPackage(testManifest(listOf(temaSemOrdering, testTheme("Tema valido"))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidTheme && it.reason.contains("ordering") })
@@ -221,11 +165,11 @@ class ContentImportTest {
     @Test
     fun `importContentPackage recusa o pacote inteiro quando um evento vem invalido, mesmo com outro evento correto no mesmo tema`() {
         val eventoSemZeroMark = """
-            {"name": "Evento invalido", "ordering": "standalone", "hint_enabled": false, "frames": [${frame("01")}]}
+            {"name": "Evento invalido", "ordering": "standalone", "hint_enabled": false, "frames": [${testFrame("01")}]}
         """.trimIndent()
 
         val result = importContentPackage(
-            manifest(listOf(theme("Tema A", events = listOf(eventoSemZeroMark, event("Evento valido", frames = listOf(frame("02"))))))),
+            testManifest(listOf(testTheme("Tema A", events = listOf(eventoSemZeroMark, testEvent("Evento valido", frames = listOf(testFrame("02"))))))),
         )
 
         assertNull(result.instance)
@@ -235,9 +179,9 @@ class ContentImportTest {
     @Test
     fun `importContentPackage recusa o pacote inteiro quando um fotograma vem malformado, mesmo com outro fotograma correto no mesmo evento`() {
         val fotogramaSemImage = """{"tag_id": "01", "summary_fragment": "fragmento"}"""
-        val eventoComFotogramaRuim = event("Evento com fotograma ruim", frames = listOf(fotogramaSemImage, frame("02")))
+        val eventoComFotogramaRuim = testEvent("Evento com fotograma ruim", frames = listOf(fotogramaSemImage, testFrame("02")))
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoComFotogramaRuim)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoComFotogramaRuim)))))
 
         assertNull(result.instance)
         assertTrue(
@@ -246,11 +190,11 @@ class ContentImportTest {
     }
 
     @Test
-    fun `importContentPackage rejeita fotograma sem summary_fragment, schema_version 2_0_0`() {
-        val fotogramaSemFragmento = frame("01", summaryFragment = null)
-        val eventoComFotogramaSemFragmento = event("Evento", frames = listOf(fotogramaSemFragmento))
+    fun `importContentPackage rejeita fotograma sem summary_fragment`() {
+        val fotogramaSemFragmento = testFrame("01", summaryFragment = null)
+        val eventoComFotogramaSemFragmento = testEvent("Evento", frames = listOf(fotogramaSemFragmento))
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoComFotogramaSemFragmento)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoComFotogramaSemFragmento)))))
 
         assertNull(result.instance)
         assertTrue(
@@ -260,9 +204,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage exige position quando ordering e ordered`() {
-        val eventoSemPosition = event("Evento 1", ordering = "ordered")
+        val eventoSemPosition = testEvent("Evento 1", ordering = "ordered")
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoSemPosition)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoSemPosition)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidEvent && it.reason.contains("position") })
@@ -270,9 +214,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage proibe position quando ordering e standalone`() {
-        val eventoComPositionIndevida = event("Evento 1", ordering = "standalone", position = 1)
+        val eventoComPositionIndevida = testEvent("Evento 1", ordering = "standalone", position = 1)
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoComPositionIndevida)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoComPositionIndevida)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidEvent && it.reason.contains("position") })
@@ -280,9 +224,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage exige hint_content quando hint_enabled e true`() {
-        val eventoSemHintContent = event("Evento 1", hintEnabled = true)
+        val eventoSemHintContent = testEvent("Evento 1", hintEnabled = true)
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoSemHintContent)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoSemHintContent)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidEvent && it.reason.contains("hint_content") })
@@ -290,9 +234,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage proibe hint_content quando hint_enabled e false`() {
-        val eventoComHintContentIndevido = event("Evento 1", hintEnabled = false, hintContent = "dica")
+        val eventoComHintContentIndevido = testEvent("Evento 1", hintEnabled = false, hintContent = "dica")
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoComHintContentIndevido)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoComHintContentIndevido)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidEvent && it.reason.contains("hint_content") })
@@ -300,9 +244,9 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage rejeita tag_id fora do padrao hexadecimal`() {
-        val eventoComTagIdInvalido = event("Evento 1", frames = listOf(frame("nao-hex")))
+        val eventoComTagIdInvalido = testEvent("Evento 1", frames = listOf(testFrame("nao-hex")))
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoComTagIdInvalido)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoComTagIdInvalido)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.InvalidFrame && it.reason.contains("tag_id") })
@@ -310,10 +254,10 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage recusa o pacote inteiro quando ha tag_id duplicado em todo o pacote`() {
-        val eventoA = event("Evento A", frames = listOf(frame("01")))
-        val eventoB = event("Evento B", frames = listOf(frame("01")))
+        val eventoA = testEvent("Evento A", frames = listOf(testFrame("01")))
+        val eventoB = testEvent("Evento B", frames = listOf(testFrame("01")))
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = listOf(eventoA, eventoB)))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = listOf(eventoA, eventoB)))))
 
         assertNull(result.instance)
         assertTrue(result.violations.any { it is ContentViolation.DuplicateTagId && it.tagId == "01" })
@@ -321,10 +265,10 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage recusa o pacote inteiro quando dois temas tem nome repetido, mesmo com conteudo correto em cada um`() {
-        val temaA = theme("Tema repetido", events = listOf(event("Evento 1", frames = listOf(frame("01")))))
-        val temaB = theme("Tema repetido", events = listOf(event("Evento 1", frames = listOf(frame("02")))))
+        val temaA = testTheme("Tema repetido", events = listOf(testEvent("Evento 1", frames = listOf(testFrame("01")))))
+        val temaB = testTheme("Tema repetido", events = listOf(testEvent("Evento 1", frames = listOf(testFrame("02")))))
 
-        val result = importContentPackage(manifest(listOf(temaA, temaB)))
+        val result = importContentPackage(testManifest(listOf(temaA, temaB)))
 
         assertNull(result.instance)
         assertTrue(
@@ -337,12 +281,12 @@ class ContentImportTest {
     @Test
     fun `importContentPackage recusa o pacote inteiro quando a posicao de eventos com ordem pula um numero, mesmo com todo o resto correto`() {
         val eventos = listOf(
-            event("Evento 1", ordering = "ordered", position = 1, frames = listOf(frame("01"))),
-            event("Evento 3", ordering = "ordered", position = 3, frames = listOf(frame("02"))),
-            event("Evento avulso", ordering = "standalone", frames = listOf(frame("03"))),
+            testEvent("Evento 1", ordering = "ordered", position = 1, frames = listOf(testFrame("01"))),
+            testEvent("Evento 3", ordering = "ordered", position = 3, frames = listOf(testFrame("02"))),
+            testEvent("Evento avulso", ordering = "standalone", frames = listOf(testFrame("03"))),
         )
 
-        val result = importContentPackage(manifest(listOf(theme("Tema A", events = eventos))))
+        val result = importContentPackage(testManifest(listOf(testTheme("Tema A", events = eventos))))
 
         assertNull(result.instance)
         assertTrue(
@@ -354,10 +298,10 @@ class ContentImportTest {
 
     @Test
     fun `importContentPackage acumula mais de uma violacao independente na mesma passada, varredura completa da decisao 3 da ADR 0013`() {
-        val temaA = theme("Tema repetido", events = listOf(event("Evento 1", frames = listOf(frame("01")))))
-        val temaB = theme("Tema repetido", events = listOf(event("Evento 2", frames = listOf(frame("01")))))
+        val temaA = testTheme("Tema repetido", events = listOf(testEvent("Evento 1", frames = listOf(testFrame("01")))))
+        val temaB = testTheme("Tema repetido", events = listOf(testEvent("Evento 2", frames = listOf(testFrame("01")))))
 
-        val result = importContentPackage(manifest(listOf(temaA, temaB)))
+        val result = importContentPackage(testManifest(listOf(temaA, temaB)))
 
         assertNull(result.instance)
         assertTrue(

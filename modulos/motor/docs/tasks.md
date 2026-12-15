@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.74.0 |
+| Versão | 0.76.0 |
 | Data | 15-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -48,16 +48,25 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Decidir onde o conteúdo importado (`ContentInstance`) fica
-      guardado no aparelho entre uma abertura do aplicativo e outra.**
-      Ver
-      [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>)
-      e, mesma lacuna, [architecture.md, pacote `content`](<architecture.md#pacote-content--desenho-interno>)
-      (reimportação de instância já existente). Bloqueia também a
-      exibição real de imagem de fotograma (decisions/0038, ponto 4), o
-      teste da tela "Referência", a ligação de `SessionViewModel` à
-      tela de jogo, e a ligação da tela de Consentimento à finalidade e
-      ao prazo reais (decisions/0046), as três pendências seguintes.
+- [ ] **Fazer a lista de `AppScreen.Navigation` percorrer de verdade a
+      hierarquia das instâncias já guardadas (instância → tema →
+      evento), em vez do dado de exemplo fixo de hoje.**
+
+      *Resumo simples:* a tela de Navegação sempre mostra a mesma
+      lista de exemplo, mesmo depois de importar um pacote de conteúdo
+      de verdade — falta ler as instâncias já guardadas e montar a
+      lista real a partir delas.
+
+      *Detalhe técnico:* `MotorApp.kt` sempre chama
+      `conteudoInicialDeNavegacao()` (conteúdo de exemplo), nunca
+      `listStoredContentInstances` (já escrita e testada — ver
+      [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)).
+      Falta decidir como a hierarquia completa (instância, tema,
+      evento) vira as entradas do acordeão de
+      [decisions/0030](<../decisions/0030-padrao-de-navegacao-hierarquica-de-conteudo.md>)
+      — hoje nunca desenhado a partir de dado real. Bloqueia também a
+      pendência seguinte (ligar `SessionViewModel`), que precisa de
+      uma instância escolhida de verdade antes de montar a sessão.
 
 - [ ] **Ligar `SessionViewModel` de verdade à tela de jogo dentro de
       `MotorApp.kt` — hoje a interação de jogo e os números da tela de
@@ -81,17 +90,19 @@ Convenção dos códigos citados aqui:
       produz dois valores de preenchimento sem significado real no
       mesmo arquivo — ver
       [findings.md](<findings.md#2026-09-03-valores-de-preenchimento-sem-significado-quando-a-lista-de-exemplo-esta-vazia>).
-      Bloqueada pela pendência acima ("Decidir onde o conteúdo
-      importado fica guardado"): o construtor de `SessionViewModel`
+      Guardar o pacote de conteúdo importado já está resolvido
+      ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>));
+      o bloqueio agora é a pendência acima ("Fazer a lista de
+      Navegação percorrer de verdade a hierarquia...") — o construtor
+      de `SessionViewModel`
       ([decisions/0026](<../decisions/0026-forma-de-sessionstate-tipos-de-content-e-construtor-do-viewmodel.md>))
-      exige um `ContentInstance` real, que só existe depois de
-      resolvida essa pendência — ligar antes disso obrigaria
-      inventar um contorno provisório, sem base em nenhum documento
-      já decidido. Mesma causa também explica a inconsistência entre
-      `onStartSessionRequested` (usa `conteudoInicialDeResumoDeJogo()`)
-      e `onResumeRequested` (usa `conteudoInicialDeEstadoDeJogo()`) —
-      igualar as duas chamadas antes de existir lógica real de
-      tentativa quebraria o teste
+      exige um `ContentInstance` real, escolhido pela pessoa na
+      Navegação, que ainda não existe de verdade ali. Mesma causa
+      também explica a inconsistência entre `onStartSessionRequested`
+      (usa `conteudoInicialDeResumoDeJogo()`) e `onResumeRequested`
+      (usa `conteudoInicialDeEstadoDeJogo()`) — igualar as duas
+      chamadas antes de existir lógica real de tentativa quebraria o
+      teste
       `terminar a sessao leva ao resultado, que volta pra navegacao`
       (`MotorAppTest.kt`), que hoje só progride porque
       `conteudoInicialDeResumoDeJogo()` já entrega a tela pronta pra
@@ -107,16 +118,18 @@ Convenção dos códigos citados aqui:
       imagem de verdade — testar esse texto provisório não provaria
       nenhum requisito real, só a montagem da frase.
 
-      *Detalhe técnico:* bloqueada pela pendência acima ("Decidir onde
-      o conteúdo importado fica guardado"), que também bloqueia a
-      exibição real de imagem de fotograma (decisions/0038, ponto 4) —
-      sem essa decisão, não existe um `ContentPackageArchive` acessível
-      de onde carregar a imagem de verdade na tela, então o teste de
-      hoje só provaria a interpolação de string, não o comportamento
-      exigido por `DA-RET-05` (documento 4, Projeto Arquitetônico:
-      "mostra o marco zero, o fotograma anterior, ou a última peça do
-      evento anterior"). Achado na revisão de PR (revisor-testes);
-      investigação completa em
+      *Detalhe técnico:* guardar o pacote de conteúdo importado já
+      está resolvido
+      ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)),
+      então já existe, em disco, um `ContentPackageArchive` acessível
+      de onde carregar a imagem de verdade — falta só a mesma ligação
+      de navegação/`SessionViewModel` das duas pendências acima, sem a
+      qual a tela nunca recebe uma instância real pra mostrar. Sem essa
+      ligação, o teste de hoje só provaria a interpolação de string,
+      não o comportamento exigido por `DA-RET-05` (documento 4, Projeto
+      Arquitetônico: "mostra o marco zero, o fotograma anterior, ou a
+      última peça do evento anterior"). Achado na revisão de PR
+      (revisor-testes); investigação completa em
       [analysis.md](<analysis.md#2026-09-03-fundamentacao-em-documento-dos-quatro-pontos-do-revisor-testes>).
 
 - [ ] **Ligar a tela de Consentimento de verdade à finalidade
@@ -124,18 +137,54 @@ Convenção dos códigos citados aqui:
       instância carregada — hoje ainda mostra texto de exemplo fixo.**
 
       *Resumo simples:* o campo de finalidade e a função que traduz o
-      prazo técnico pra frase legível já existem (decisions/0046), mas
+      prazo técnico pra frase legível já existem (decisions/0047), mas
       `ConsentScreen.kt` ainda não os recebe — continua mostrando o
       texto de exemplo de sempre.
 
-      *Detalhe técnico:* bloqueada pela pendência acima ("Decidir onde
-      o conteúdo importado fica guardado"), mesma causa raiz da
-      pendência "Ligar `SessionViewModel` de verdade...": `MotorApp()`
-      nunca chega a ter um `ContentInstance` real em mãos — as funções
-      `conteudoInicialDe*()` entregam estado de tela já pronto, não um
-      `ContentInstance`. Ligar antes disso exigiria o mesmo tipo de
-      contorno provisório, sem base em documento já decidido, que a
-      pendência do `SessionViewModel` já evita.
+      *Detalhe técnico:* falta só a mesma ligação de
+      navegação/`SessionViewModel` das pendências acima ("Fazer a
+      lista de Navegação...", "Ligar `SessionViewModel` de
+      verdade...", "Escrever o teste do estado Referência...") — sem
+      ela, `MotorApp()` nunca tem um `ContentInstance` real em mãos pra
+      passar pro Consentimento.
+
+- [ ] **Persistir a configuração da sessão (`SessionConfiguration`) e
+      a instância a que ela pertence, pra retomar uma sessão pausada
+      reconstruindo o `SessionViewModel` de verdade.**
+
+      *Resumo simples:* hoje, ao reabrir o aplicativo com uma sessão
+      pausada, a tela "Sessão pausada" aparece, mas continuar essa
+      sessão não é possível de verdade — falta guardar, junto com o
+      estado da sessão, qual era a configuração escolhida e de qual
+      instância ela veio.
+
+      *Detalhe técnico:* achado novo, revelado ao desenhar
+      [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) —
+      ver
+      [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>).
+      Sem desenho ainda de qual API guarda e lê esse dado; a escolha
+      provavelmente segue o mesmo padrão já aceito em
+      [decisions/0010](<../decisions/0010-persistencia-do-estado-de-sessao-pausada.md>)
+      (arquivo simples, núcleo recebe o caminho de fora), mas isso
+      ainda não foi decidido numa ADR própria.
+
+- [ ] **Garantir que o aplicativo já inclua, de fábrica, ao menos um
+      pacote de conteúdo completo, sem exigir importação no primeiro
+      uso.**
+
+      *Resumo simples:* hoje, instalar o aplicativo pela primeira vez
+      deixa a lista de Navegação vazia até a pessoa importar algum
+      pacote de conteúdo — nenhum documento da cascata trata desse
+      ponto, e nenhum pacote de exemplo é incluído dentro do
+      instalável.
+
+      *Detalhe técnico:* lacuna pré-existente, nunca antes registrada
+      como pendência própria — revelada ao desenhar
+      [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>).
+      Sem desenho, sem decisão, sem responsável ainda; depende também
+      de quem monta esse pacote de conteúdo de fábrica (conteúdo
+      específico de uma instância, fora do escopo deste módulo — ver
+      [concept.md, Escopo](<concept.md#escopo>)).
 
 - [ ] **Avaliar importação parcial de conteúdo (só um tema ou evento
       novo, sem reimportar a instância inteira).**
@@ -751,9 +800,23 @@ Convenção dos códigos citados aqui:
       bloqueante, sempre reversível, na tela de Configuração da sessão.
       Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest`
       (97 testes) e `gradlew :app:assembleDebug`, `BUILD SUCCESSFUL`.
+- [x] **Decidir onde o conteúdo importado (`ContentInstance`) fica
+      guardado no aparelho entre uma abertura do aplicativo e outra.**
+      Resolvido — ver
+      [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>).
+      Núcleo do motor (`ContentPackageStorage.kt`) guarda, lista e
+      substitui pacotes de conteúdo num diretório recebido de fora,
+      sem depender de nenhuma classe do Android; o aplicativo decide o
+      diretório de verdade (área privada) e liga o seletor de arquivo
+      real (`ImportContentScreen`) a esse mecanismo. Três lacunas
+      ficaram de fora, cada uma virando pendência nova acima (lista de
+      Navegação ainda não percorre as instâncias guardadas,
+      configuração de sessão nunca persistida, aplicativo sem conteúdo
+      de fábrica). Testado ao vivo: `gradlew :core:test
+      :app:testDebugUnitTest`, `BUILD SUCCESSFUL`.
 - [x] **Decidir como a tela de Consentimento informa a finalidade e o
       prazo real de retenção de dados (`EI-REG-09`).** Resolvido — ver
-      [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>).
+      [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>).
       Ligar isso de verdade à tela de Consentimento segue como
       pendência própria, acima. Testado ao vivo: `gradlew :core:test
       :app:testDebugUnitTest :app:assembleDebug`, `BUILD SUCCESSFUL`.
@@ -877,7 +940,9 @@ como mudança de conteúdo real. -->
 | 0.70.0 | 07-09-2026 | Pendência "Decidir o gatilho de Consentimento e de Importar conteúdo" resolvida — movida para Resolvidas. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.71.0 | 07-09-2026 | Pendência nova "Decidir como a tela de Consentimento informa a finalidade e o prazo real de retenção de dados (EI-REG-09)" acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas), decisions/0045 |
 | 0.72.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
-| 0.73.0 | 15-12-2026 | Pendência "Decidir como a tela de Consentimento informa a finalidade e o prazo real..." resolvida — movida para Resolvidas. Pendência nova "Ligar a tela de Consentimento de verdade à finalidade e ao prazo reais" acrescentada, bloqueada pela mesma causa raiz da pendência "Ligar `SessionViewModel` de verdade...". Lista de bloqueio da pendência do conteúdo importado atualizada. | Resolução de [decisions/0046](<../decisions/0046-consentimento-informa-finalidade-e-prazo-real.md>) |
-| 0.74.0 | 15-12-2026 | Item resolvido "Decidir como a tela de Consentimento informa a finalidade..." ganha a confirmação de teste ao vivo, que faltava. | Suíte completa rodada de verdade (`:core:test :app:testDebugUnitTest :app:assembleDebug`), revelando um ajuste de fixture necessário em `SessionViewModelTest.kt` |
+| 0.73.0 | 14-12-2026 | Pendência "Decidir onde o conteúdo importado fica guardado" resolvida — movida para Resolvidas. Pendências "Ligar `SessionViewModel` de verdade..." e "Escrever o teste do estado Referência..." perdem esse bloqueio, ganham ponteiro pro bloqueio novo (lista de Navegação ainda de exemplo). Três pendências novas acrescentadas: "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a hierarquia...", "Persistir a configuração da sessão (`SessionConfiguration`)..." e "Garantir que o aplicativo já inclua, de fábrica, ao menos um pacote de conteúdo completo...". | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
+| 0.74.0 | 15-12-2026 | Pendência "Decidir como a tela de Consentimento informa a finalidade e o prazo real..." resolvida — movida para Resolvidas. Pendência nova "Ligar a tela de Consentimento de verdade à finalidade e ao prazo reais" acrescentada, bloqueada pela mesma ligação de navegação/`SessionViewModel` que as pendências "Fazer a lista de Navegação...", "Ligar `SessionViewModel` de verdade..." e "Escrever o teste do estado Referência..." já esperam. | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) |
+| 0.75.0 | 15-12-2026 | Item resolvido "Decidir como a tela de Consentimento informa a finalidade..." ganha a confirmação de teste ao vivo, que faltava. | Suíte completa rodada de verdade (`:core:test :app:testDebugUnitTest :app:assembleDebug`), revelando um ajuste de fixture necessário em `SessionViewModelTest.kt` |
+| 0.76.0 | 15-12-2026 | Corrigida a colisão de numeração que a mescla de `develop` trouxe: a ADR desta tarefa ocupava o número `decisions/0046`, já usado por `develop` pra "armazenamento do conteúdo importado" (resolvida enquanto esta tarefa estava em andamento) — renumerada para `decisions/0047`, em todos os ponteiros deste documento. Pendência "Ligar a tela de Consentimento de verdade..." corrigida: a causa raiz não é mais "falta um `ContentInstance` real" (resolvida por `decisions/0046`, de `develop`) — é a mesma ligação de navegação/`SessionViewModel` que as pendências irmãs já esperam. | Reconciliação ao mesclar `develop` (`decisions/0046`, armazenamento do conteúdo importado) nesta worktree |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

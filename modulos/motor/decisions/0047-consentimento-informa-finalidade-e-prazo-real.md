@@ -1,4 +1,4 @@
-# 0046 — Consentimento informa finalidade e prazo real de retenção (EI-REG-09)
+# 0047 — Consentimento informa finalidade e prazo real de retenção (EI-REG-09)
 
 Resumo em linguagem simples: a tela que pede autorização pra guardar
 dado que identifique quem joga precisa dizer, nesse momento, por

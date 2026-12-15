@@ -162,6 +162,12 @@
 - Gatilho de Consentimento e de Importar conteúdo no encadeamento do
   motor decidido e implementado — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Lugar de guarda do conteúdo importado no aparelho decidido e
+  implementado, com a ligação real do seletor de arquivo — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Campo de finalidade da coleta e tradução do prazo de retenção pra
+  frase legível, pra tela de Consentimento, decididos (`EI-REG-09`) —
+  ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

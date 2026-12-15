@@ -1,26 +1,10 @@
 package org.nexo.motor.core.content
 
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ContentPackageArchiveTest {
-
-    private fun buildZip(entries: Map<String, ByteArray>): File {
-        val file = File.createTempFile("content-package", ".zip")
-        file.deleteOnExit()
-        ZipOutputStream(file.outputStream()).use { zip ->
-            entries.forEach { (name, bytes) ->
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
-        }
-        return file
-    }
 
     @Test
     fun `readManifest le o conteudo de content json na raiz do pacote`() {

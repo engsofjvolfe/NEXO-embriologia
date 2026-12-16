@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.saveSessionState
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +37,19 @@ class MotorAppTest {
     @Before
     fun limparEscolhaDeConsentimentoLembrada() = runBlocking {
         saveConsentChoice(RuntimeEnvironment.getApplication(), null)
+    }
+
+    // decisions/0048: a lista de Navegação lê `listStoredContentInstances` de verdade -- os testes
+    // que clicam direto em "Evento 1" (todos herdados de quando a lista vinha de
+    // `ConteudoInicial.kt`, dado de exemplo fixo) precisam de um pacote de conteúdo real guardado
+    // antes, nunca mais do exemplo estático. Pacote construído com o esquema real
+    // (`pacote-de-conteudo.schema.json`), via ContentPackageTestFixtures.kt (compartilhado com
+    // ImportPickedContentPackageTest.kt), não um atalho que só a implementação aceitaria.
+    @Before
+    fun guardarPacoteDeConteudoDeExemplo() {
+        val context = RuntimeEnvironment.getApplication()
+        contentPackagesDirectory(context).deleteRecursively()
+        storeContentPackage(contentPackageZip(contentPackageManifest()), contentPackagesDirectory(context))
     }
 
     private fun pausedSessionFile(): File =

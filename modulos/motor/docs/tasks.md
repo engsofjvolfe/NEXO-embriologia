@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.77.0 |
-| Data | 15-12-2026 |
+| Versão | 0.78.0 |
+| Data | 16-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -128,6 +128,24 @@ Convenção dos códigos citados aqui:
       `SessionViewModel` de verdade...", "Escrever o teste do estado
       Referência...") — sem ela, `MotorApp()` nunca tem um
       `ContentInstance` real em mãos pra passar pro Consentimento.
+
+- [ ] **Ligar o campo "Buscar" da tela de Navegação à hierarquia real —
+      hoje digitar ali não filtra nada.**
+
+      *Resumo simples:* o campo de busca já aparece na tela, mas
+      nenhuma tecla digitada muda a lista mostrada.
+
+      *Detalhe técnico:* `MotorApp.kt` mantém `searchText = ""` e
+      `onSearchTextChanged = {}` fixos, sem ligação com
+      `navigationEntriesFrom`
+      ([decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>)).
+      O comportamento esperado já está decidido —
+      [decisions/0030](<../decisions/0030-padrao-de-navegacao-hierarquica-de-conteudo.md>),
+      item 4: busca aproximada (`core/search`, PD-NAV-01/02) sobre a
+      hierarquia inteira, expandindo sozinho o caminho até cada
+      resultado — só falta a implementação, que não fazia parte do
+      pedido resolvido em `decisions/0048`. Achado na revisão de PR
+      (revisor-visao-de-conjunto).
 
 - [ ] **Persistir a configuração da sessão (`SessionConfiguration`) e
       a instância a que ela pertence, pra retomar uma sessão pausada
@@ -943,5 +961,6 @@ como mudança de conteúdo real. -->
 | 0.75.0 | 15-12-2026 | Item resolvido "Decidir como a tela de Consentimento informa a finalidade..." ganha a confirmação de teste ao vivo, que faltava. | Suíte completa rodada de verdade (`:core:test :app:testDebugUnitTest :app:assembleDebug`), revelando um ajuste de fixture necessário em `SessionViewModelTest.kt` |
 | 0.76.0 | 15-12-2026 | Corrigida a colisão de numeração que a mescla de `develop` trouxe: a ADR desta tarefa ocupava o número `decisions/0046`, já usado por `develop` pra "armazenamento do conteúdo importado" (resolvida enquanto esta tarefa estava em andamento) — renumerada para `decisions/0047`, em todos os ponteiros deste documento. Pendência "Ligar a tela de Consentimento de verdade..." corrigida: a causa raiz não é mais "falta um `ContentInstance` real" (resolvida por `decisions/0046`, de `develop`) — é a mesma ligação de navegação/`SessionViewModel` que as pendências irmãs já esperam. | Reconciliação ao mesclar `develop` (`decisions/0046`, armazenamento do conteúdo importado) nesta worktree |
 | 0.77.0 | 15-12-2026 | Pendência "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a hierarquia..." resolvida — movida para Resolvidas. Três pendências dependentes ("Ligar `SessionViewModel`...", "Escrever o teste do estado Referência...", "Ligar a tela de Consentimento...") ganham ponteiro pro bloqueio novo, mais estreito. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
+| 0.78.0 | 16-12-2026 | Pendência nova "Ligar o campo 'Buscar' da tela de Navegação à hierarquia real" acrescentada — decisions/0048 já citava essa pendência como registrada aqui, mas nunca tinha sido criada de fato. | Achado na revisão de PR (revisor-visao-de-conjunto) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

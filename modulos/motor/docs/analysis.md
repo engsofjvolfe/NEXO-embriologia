@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.33.0 |
-| Data | 15-12-2026 |
+| Versão | 0.34.0 |
+| Data | 16-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1515,6 +1515,47 @@ Consequências).
   sem permissão de execução (`chmod +x` necessário antes do primeiro comando) — registrado em
   `pitfalls.md`, não aqui.
 
+### <a id="2026-12-16-revisao-de-pr-da-conversao-da-hierarquia-em-entradas-de-navegacao"></a>2026-12-16 — Revisão de PR da conversão da hierarquia em entradas de navegação
+
+**Levou a:** correções diretas em `pitfalls.md`, `ConteudoInicial.kt` (debug), `MotorApp.kt`,
+`tasks.md` e `NavigationHierarchyTest.kt` -- nenhuma envolveu escolher entre alternativas reais
+
+*Resumo simples:* `/revisar-pr` rodado contra o PR de
+[decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>), quatro
+assistentes. Cinco achados reais, cada um checado contra o próprio código/documento antes de
+corrigir, nenhum corrigido só por suposição.
+
+*Detalhe técnico:*
+- `revisor-valores-fixos`: separador `"|"` e profundidades `0`/`1`/`2` escritos direto, repetidos,
+  sem constante nomeada em `NavigationHierarchy.kt` -- nomeados (`ID_SEPARATOR`,
+  `INSTANCE_DEPTH`/`THEME_DEPTH`/`EVENT_DEPTH`), sem mudar comportamento.
+- `revisor-referencias-cruzadas`: a armadilha nova de `pitfalls.md` (`gradlew` sem permissão de
+  execução) citava a armadilha irmã de 15-08-2026 (`local.properties`) só em prosa solta, sem link
+  -- corrigido com link markdown de verdade.
+- `revisor-visao-de-conjunto`, três achados:
+  1. `decisions/0048` afirmava que uma pendência sobre o campo "Buscar" não filtrar a Navegação já
+     estava registrada em `tasks.md` -- não estava. Criada de verdade, em vez de só corrigir a
+     frase da ADR, porque a lacuna é real (`MotorApp.kt` mantém `searchText`/`onSearchTextChanged`
+     sem ligação nenhuma com `navigationEntriesFrom`).
+  2. `ConteudoInicial.kt` (debug) tinha uma frase corrigida (changelog de `architecture.md` 0.60.0
+     já alegava isso) e uma frase irmã, no mesmo comentário, ainda citando "Tema A/B" -- nome que
+     não existe mais em nenhuma das cinco funções restantes do arquivo, já que
+     `conteudoInicialDeNavegacao()` foi removida. Corrigida.
+  3. Comentário de `MotorApp.kt` (não tocado pelo PR original) ainda descrevia as cinco funções de
+     exemplo de forma genérica demais, sem a mesma ressalva já acrescentada ao comentário irmão de
+     `ConteudoInicial.kt` (`src/release/`) sobre a Navegação ser a exceção. Corrigido, mesma
+     ressalva nos dois lugares.
+- `revisor-testes`: nenhum teste decorado; um ponto de cobertura real levantado como pergunta, não
+  decidido pelo próprio revisor -- ordenação alfabética contra `Ordering` só testada no nível de
+  tema, nunca no de evento. Checado que instância não tem campo de posição nenhum pra testar o
+  mesmo contraste (só tema e evento têm `Ordering`) -- teste novo acrescentado só pro nível de
+  evento, que de fato faltava.
+- Três das sete tentativas de rodar os quatro assistentes em paralelo falharam por limite semanal
+  de uso da conta (`rate_limit`, HTTP 429) antes de produzir resultado -- não é achado sobre o
+  código, só ambiente; refeitas do zero (nunca retomadas) até as quatro completarem de verdade.
+- `gradlew :core:test :app:testDebugUnitTest` rodado de novo depois de todas as correções acima,
+  `BUILD SUCCESSFUL`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1557,5 +1598,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.31.0 | 04-09-2026 | Acrescentada a investigação da confirmação visual real, contornando o limite de ambiente do emulador registrado em 01-09-2026 — rodar o emulador sem janela (`-no-window`) permitiu ligar o sistema Android e tirar captura de tela real, confirmando a ausência da barra de título nativa. | Resolução da pendência "Confirmar visualmente que a barra de título nativa..." em `tasks.md` |
 | 0.32.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.33.0 | 15-12-2026 | Acrescentada a investigação da conversão da hierarquia guardada em entradas do acordeão de navegação. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
+| 0.34.0 | 16-12-2026 | Acrescentada a investigação da revisão de PR da conversão da hierarquia em entradas de navegação — cinco achados reais, corrigidos direto. | Revisão de PR (`/revisar-pr`, quatro assistentes) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

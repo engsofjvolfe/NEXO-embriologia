@@ -6,7 +6,7 @@ package org.nexo.motor.app.ui
  * jeito real de carregar conteúdo importado (pendência própria, já registrada) -- a lista de
  * Navegação em si não usa mais nenhuma dessas funções: lê `listStoredContentInstances` de verdade
  * (decisions/0046), convertida por `navigationEntriesFrom` (decisions/0048). Nomes genéricos
- * (Tema A/B, Evento 1/2), no mesmo padrão já usado no protótipo navegável
+ * (Evento 1/2), no mesmo padrão já usado no protótipo navegável
  * (`design/prototipo-navegavel.js`) — nunca um assunto real, porque o motor não conhece nenhum
  * assunto específico (RNF-MOD-01). `src/main/` nunca declara estas cinco funções — só chama,
  * cada tipo de build fornecendo a própria versão (ver `src/release/` pro par vazio).

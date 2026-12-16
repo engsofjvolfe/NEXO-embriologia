@@ -113,6 +113,22 @@ class NavigationHierarchyTest {
     }
 
     @Test
+    fun `ordem de exibicao dos eventos de um tema tambem e alfabetica, nunca pela posicao declarada`() {
+        val nexo = instance(
+            "Instância A",
+            // Mesma lógica do teste de tema acima, um nível abaixo: "Evento B" tem position 1
+            // (viria primeiro se a ordem seguisse Ordering), "Evento A" tem position 2. Instância
+            // não entra nesse teste porque ContentInstance não tem campo de posição nenhum pra
+            // contradizer -- só tema e evento têm Ordering.
+            listOf(theme("Tema A", events = listOf(event("Evento B", position = 1), event("Evento A", position = 2)))),
+        )
+
+        val entries = navigationEntriesFrom(listOf(nexo), collapsedEntryIds = emptySet())
+
+        assertEquals(listOf("Instância A", "Tema A", "Evento A", "Evento B"), entries.map { it.label })
+    }
+
+    @Test
     fun `evento nunca e expansivel, mesmo que o id dele esteja no conjunto de recolhidos`() {
         val nexo = instance("Instância A", listOf(theme("Tema A", events = listOf(event("Evento 1")))))
         val eventoId = navigationEntriesFrom(listOf(nexo), collapsedEntryIds = emptySet()).last().id

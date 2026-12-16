@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Pitfalls |
-| Versão | 0.13.0 |
-| Data | 15-12-2026 |
+| Versão | 0.14.0 |
+| Data | 16-12-2026 |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
 > — pra não redescobrir o mesmo problema depois. Registrado conforme
@@ -311,8 +311,10 @@ nada à parte) chega, numa worktree nova criada nesta máquina, sem a permissão
 
 *Detalhe técnico:* `git worktree add` (ou o mecanismo equivalente da ferramenta `EnterWorktree`)
 copia o conteúdo de `gradlew` pra dentro da worktree nova sem marcar o bit de execução Unix — o
-mesmo tipo de problema, um nível abaixo, já registrado em 15-08-2026 pro formato de caminho de
-`local.properties`: o repositório foi criado originalmente numa máquina Windows, onde esse bit de
+mesmo tipo de problema, um nível abaixo, já registrado na
+[armadilha de 15-08-2026](<#2026-08-15-local-properties-precisa-de-barra-dupla>) pro formato de
+caminho de `local.properties`: o repositório foi criado originalmente numa máquina Windows, onde
+esse bit de
 permissão não existe/não é significativo, então o `git` nunca aprendeu a preservá-lo pra esse
 arquivo. Correção usada aqui: `chmod +x gradlew`, feito uma vez por worktree nova, antes do
 primeiro comando `./gradlew`. Como `local.properties`, essa correção não é algo resolvido de vez
@@ -360,5 +362,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.11.0 | 04-09-2026 | Acrescentada a armadilha de rodar o emulador sem janela (`-no-window`) contornar a falha de renderização gráfica só desta máquina. | Achado ao confirmar visualmente, de verdade, a ausência da barra de título nativa |
 | 0.12.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.13.0 | 15-12-2026 | Acrescentada a armadilha de `gradlew` chegar sem permissão de execução numa worktree nova, nesta máquina Linux. | Achado ao rodar o teste de `NavigationHierarchy.kt` numa worktree recém-criada |
+| 0.14.0 | 16-12-2026 | Armadilha de 15-12-2026 (`gradlew` sem permissão de execução) passa a citar a armadilha irmã de 15-08-2026 (`local.properties`) por link markdown, em vez de só prosa solta. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -57,11 +57,13 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
  * (DA-RET-01), sair confirmado leva ao Resultado (DA-RET-14, EI-PAU-04), nunca direto à
  * Navegação. Gatilho de Consentimento e de Importar conteúdo: decisions/0045.
  *
- * Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado aqui -- este arquivo
- * chama `conteudoInicialDe*()` sem saber de onde vem a resposta: em build de depuração, vem de
- * `src/debug/ConteudoInicial.kt` (conteúdo de exemplo, só pra teste visual); em build de
- * produção, vem de `src/release/ConteudoInicial.kt` (sempre vazio, porque o aplicativo ainda não
- * tem nenhum jeito real de carregar conteúdo importado) -- decisions/0042.
+ * Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado aqui, nem pras telas que
+ * ainda dependem de exemplo -- este arquivo chama `conteudoInicialDe*()` sem saber de onde vem a
+ * resposta: em build de depuração, vem de `src/debug/ConteudoInicial.kt` (conteúdo de exemplo, só
+ * pra teste visual); em build de produção, vem de `src/release/ConteudoInicial.kt` (sempre vazio,
+ * porque essas telas ainda não têm nenhum jeito real de carregar conteúdo importado) --
+ * decisions/0042. A lista de Navegação é a exceção: lê `listStoredContentInstances` de verdade
+ * (decisions/0046, decisions/0048), nunca essas funções de exemplo.
  */
 private sealed interface AppScreen {
     data class Paused(val eventName: String) : AppScreen

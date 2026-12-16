@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.61.0 |
+| Versão | 0.62.0 |
 | Data | 15-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -163,6 +163,11 @@
 - [decisions/0047-consentimento-informa-finalidade-e-prazo-real.md](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) —
   campo de finalidade e tradução do prazo real pra tela de
   Consentimento decididos (`EI-REG-09`).
+- [decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) —
+  conversão da hierarquia guardada em entradas do acordeão de
+  navegação decidida.
+- [app/src/main/kotlin/org/nexo/motor/app/ui/NavigationHierarchy.kt](<../app/src/main/kotlin/org/nexo/motor/app/ui/NavigationHierarchy.kt>) —
+  conversão usada por `MotorApp.kt` pra montar a lista de Navegação.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -243,5 +248,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.59.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0047. | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) |
 | 0.60.0 | 15-12-2026 | Nenhum ponteiro novo (decisions/0047 já citada). | Confirmação de teste ao vivo acrescentada ao item resolvido em `tasks.md`; ADR renumerada de 0046 para 0047 ao mesclar `develop`, por colisão de número com decisions/0046-armazenamento-do-conteudo-importado.md |
 | 0.61.0 | 15-12-2026 | Nenhum ponteiro novo (`tasks.md` já citada). | Suíte completa (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`) rodada de novo após a mescla, `BUILD SUCCESSFUL` — `ContentTestFixtures.kt` (reaproveitado por três arquivos de teste de `core`) e `ImportPickedContentPackageTest.kt` (de `develop`) ajustados pro campo `collection_purpose` e `schema_version` `3.0.0` novos |
+| 0.62.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0048 e `NavigationHierarchy.kt`. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

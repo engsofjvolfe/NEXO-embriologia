@@ -168,6 +168,10 @@
 - Campo de finalidade da coleta e tradução do prazo de retenção pra
   frase legível, pra tela de Consentimento, decididos (`EI-REG-09`) —
   ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Lista de Navegação do motor lendo de verdade as instâncias já
+  importadas (acordeão com expandir/recolher real), em vez do dado de
+  exemplo fixo de antes — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

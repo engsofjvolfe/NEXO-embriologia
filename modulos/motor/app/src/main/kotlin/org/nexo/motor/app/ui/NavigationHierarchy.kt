@@ -18,21 +18,37 @@ import org.nexo.motor.core.content.ContentInstance
  * um tema "Introdução" cada), e cada linha do acordeão precisa de um identificador só seu, estável
  * entre uma recomposição e outra.
  */
+// Separador fixo entre cada nível do identificador (decisions/0048, Decisão 2) -- nomeado, em vez
+// de repetido como literal, pra não divergir entre os dois pontos que o usam.
+private const val ID_SEPARATOR = "|"
+
+// Profundidade de cada nível, sempre as mesmas três (ver comentário do arquivo) -- nomeadas, em
+// vez de números soltos repetidos pela função.
+private const val INSTANCE_DEPTH = 0
+private const val THEME_DEPTH = 1
+private const val EVENT_DEPTH = 2
+
 private fun expandedEntry(id: String, name: String, depth: Int, collapsedEntryIds: Set<String>) =
     NavigationEntry(id = id, label = name, depth = depth, expandable = true, expanded = id !in collapsedEntryIds)
 
 internal fun navigationEntriesFrom(instances: List<ContentInstance>, collapsedEntryIds: Set<String>): List<NavigationEntry> =
     instances.sortedBy { it.name }.flatMap { instance ->
-        val instanceEntry = expandedEntry(instance.name, instance.name, depth = 0, collapsedEntryIds)
+        val instanceEntry = expandedEntry(instance.name, instance.name, INSTANCE_DEPTH, collapsedEntryIds)
         if (!instanceEntry.expanded) return@flatMap listOf(instanceEntry)
 
         listOf(instanceEntry) + instance.themes.sortedBy { it.name }.flatMap { theme ->
-            val themeId = "${instance.name}|${theme.name}"
-            val themeEntry = expandedEntry(themeId, theme.name, depth = 1, collapsedEntryIds)
+            val themeId = "${instance.name}$ID_SEPARATOR${theme.name}"
+            val themeEntry = expandedEntry(themeId, theme.name, THEME_DEPTH, collapsedEntryIds)
             if (!themeEntry.expanded) return@flatMap listOf(themeEntry)
 
             listOf(themeEntry) + theme.events.sortedBy { it.name }.map { event ->
-                NavigationEntry(id = "$themeId|${event.name}", label = event.name, depth = 2, expandable = false, expanded = false)
+                NavigationEntry(
+                    id = "$themeId$ID_SEPARATOR${event.name}",
+                    label = event.name,
+                    depth = EVENT_DEPTH,
+                    expandable = false,
+                    expanded = false,
+                )
             }
         }
     }

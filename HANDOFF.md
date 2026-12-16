@@ -173,6 +173,9 @@
   exemplo fixo de antes, e resolvendo a instância/tema/evento reais ao
   tocar numa entrada-folha, em vez de só trocar de tela — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Tela de jogo do motor ligada de verdade à lógica real de sessão
+  (`SessionViewModel`), em vez de conteúdo de demonstração — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

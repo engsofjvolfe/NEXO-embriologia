@@ -23,6 +23,12 @@ data class ContentInstance(
     val themes: List<ContentTheme>,
 )
 
+// Localiza um evento pelo nome, em qualquer tema da instância -- único lugar que achata
+// `themes.flatMap { it.events }` pra isso, reaproveitado por quem precisa ler o conteúdo de um
+// evento já sabendo só o nome (ex.: app/ui, ligando a sessão real à seleção da Navegação).
+fun ContentInstance.eventNamed(name: String): ContentEvent =
+    themes.flatMap { it.events }.first { it.name == name }
+
 sealed interface ContentViolation {
     data class InvalidManifest(val reason: String) : ContentViolation
     data class InvalidTheme(val path: String, val reason: String) : ContentViolation

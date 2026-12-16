@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.62.0 |
-| Data | 15-12-2026 |
+| Versão | 0.64.0 |
+| Data | 16-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -169,6 +169,12 @@
 - [app/src/main/kotlin/org/nexo/motor/app/ui/NavigationHierarchy.kt](<../app/src/main/kotlin/org/nexo/motor/app/ui/NavigationHierarchy.kt>) —
   conversão usada por `MotorApp.kt` pra montar a lista de Navegação e
   resolução da seleção real de evento tocado.
+- [decisions/0049-unidade-do-campo-tempo-de-ociosidade.md](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) —
+  unidade (segundos) do campo "Tempo de ociosidade" decidida.
+- [app/src/main/kotlin/org/nexo/motor/app/ui/SessionConfigurationBuilder.kt](<../app/src/main/kotlin/org/nexo/motor/app/ui/SessionConfigurationBuilder.kt>) —
+  resolução do alcance real de uma sessão a partir da seleção da
+  Navegação, e montagem da configuração/estado inicial exigidos pelo
+  `SessionViewModel`.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -250,5 +256,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.60.0 | 15-12-2026 | Nenhum ponteiro novo (decisions/0047 já citada). | Confirmação de teste ao vivo acrescentada ao item resolvido em `tasks.md`; ADR renumerada de 0046 para 0047 ao mesclar `develop`, por colisão de número com decisions/0046-armazenamento-do-conteudo-importado.md |
 | 0.61.0 | 15-12-2026 | Nenhum ponteiro novo (`tasks.md` já citada). | Suíte completa (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`) rodada de novo após a mescla, `BUILD SUCCESSFUL` — `ContentTestFixtures.kt` (reaproveitado por três arquivos de teste de `core`) e `ImportPickedContentPackageTest.kt` (de `develop`) ajustados pro campo `collection_purpose` e `schema_version` `3.0.0` novos |
 | 0.62.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0048 e `NavigationHierarchy.kt`. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
+| 0.63.0 | 16-12-2026 | Acrescentado ponteiro para decisions/0049 e `SessionConfigurationBuilder.kt`. | Resolução de [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
+| 0.64.0 | 16-12-2026 | Nenhum ponteiro novo (`SessionConfigurationBuilder.kt`/`findings.md`/`tasks.md` já citados). | Revisão independente (três assistentes) encontrou e corrigiu um nome de arquivo de relatório errado e duas duplicações de código; achado real de pane em `core/session/SessionScope.kt` (código já existente, não corrigido) registrado como pendência nova. Suíte completa rodada de novo, `BUILD SUCCESSFUL`. |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -16,8 +16,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
+import org.nexo.motor.app.report.renderReportPdf
+import org.nexo.motor.app.report.writeReportCsv
+import org.nexo.motor.app.report.writeReportPdf
+import org.nexo.motor.core.content.ContentInstance
 import org.nexo.motor.core.content.listStoredContentInstances
+import org.nexo.motor.core.content.sanitizeFileNameBase
 import org.nexo.motor.core.content.storeContentPackage
+import org.nexo.motor.core.report.SessionConfiguration
+import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.deleteSessionState
 import org.nexo.motor.core.session.loadSessionState
 import java.io.File
@@ -57,28 +64,50 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
  * (DA-RET-01), sair confirmado leva ao Resultado (DA-RET-14, EI-PAU-04), nunca direto à
  * Navegação. Gatilho de Consentimento e de Importar conteúdo: decisions/0045.
  *
- * Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado aqui, nem pras telas que
- * ainda dependem de exemplo -- este arquivo chama `conteudoInicialDe*()` sem saber de onde vem a
- * resposta: em build de depuração, vem de `src/debug/ConteudoInicial.kt` (conteúdo de exemplo, só
- * pra teste visual); em build de produção, vem de `src/release/ConteudoInicial.kt` (sempre vazio,
- * porque essas telas ainda não têm nenhum jeito real de carregar conteúdo importado) --
- * decisions/0042. A lista de Navegação é a exceção: lê `listStoredContentInstances` de verdade
- * (decisions/0046, decisions/0048), nunca essas funções de exemplo; tocar num evento real resolve
- * a seleção de verdade (decisions/0048), ainda não consumida pela Configuração.
+ * A Navegação lê `listStoredContentInstances` de verdade (decisions/0046, decisions/0048); tocar
+ * num evento real resolve a seleção de verdade e monta uma sessão real (decisions/0048, esta
+ * tarefa) -- só o caminho de retomada de sessão pausada e o texto de Consentimento continuam
+ * dependendo de `conteudoInicialDe*()` (`src/debug/ConteudoInicial.kt` em build de depuração,
+ * `src/release/ConteudoInicial.kt`, sempre vazio, em build de produção -- decisions/0042),
+ * pendências próprias registradas em tasks.md/findings.md.
  */
 private sealed interface AppScreen {
     data class Paused(val eventName: String) : AppScreen
     data object Navigation : AppScreen
 
-    // `selection` é a instância/tema/evento reais escolhidos na Navegação (decisions/0048) --
-    // ainda não consumida por SessionConfigurationScreen (continua recebendo dado de exemplo),
-    // porque isso é a pendência seguinte, "Ligar SessionViewModel de verdade..." (tasks.md).
+    // `selection` é a instância/tema/evento reais escolhidos na Navegação (decisions/0048).
     data class Configuration(val selection: NavigationSelection) : AppScreen
     data object Consent : AppScreen
     data object ImportContent : AppScreen
     data object Game : AppScreen
     data object Result : AppScreen
 }
+
+// Ingredientes já prontos de uma sessão real, escolhidos na Configuração, aguardando só o
+// Consentimento (quando não há escolha lembrada) antes de virar um SessionViewModel de verdade --
+// sem isso, a Configuração precisaria recalcular tudo de novo depois do Consentimento, ou o
+// Consentimento precisaria saber montar uma SessionConfiguration sozinho (duplicando a mesma
+// lógica nos dois pontos).
+private data class PendingSessionStart(
+    val instance: ContentInstance,
+    val configuration: SessionConfiguration,
+    val initialState: SessionState,
+)
+
+// Sessão real em jogo: o ViewModel (decisions/0026) e o nome da instância a que ele pertence, só
+// pra nomear o arquivo de relatório (EI-REG-05) -- null enquanto AppScreen.Game mostra o caminho
+// de retomada de sessão pausada, ainda sem reconstrução real (ver tasks.md/findings.md).
+private data class ActiveSession(val viewModel: SessionViewModel, val instanceName: String)
+
+private fun activateSession(pending: PendingSessionStart, context: Context): ActiveSession = ActiveSession(
+    viewModel = SessionViewModel(
+        instance = pending.instance,
+        configuration = pending.configuration,
+        initialState = pending.initialState,
+        pausedStateFile = pausedSessionFile(context),
+    ),
+    instanceName = pending.instance.name,
+)
 
 // Visível (não privado) pra MotorAppTest.kt montar o mesmo caminho de arquivo sem duplicar o
 // nome, separado da função abaixo porque o teste não tem um Context de produção pra passar por
@@ -98,13 +127,17 @@ fun MotorApp() {
             if (paused != null) AppScreen.Paused(paused.expectedEventName) else AppScreen.Navigation,
         )
     }
-    var gameUiState by remember { mutableStateOf(conteudoInicialDeResumoDeJogo()) }
-    val configs = conteudoInicialDeConfiguracoesDeEvento()
+    // Caminho de retomada de sessão pausada -- ainda não reconstrói o SessionViewModel de verdade
+    // (findings.md, 2026-12-14); AppScreen.Game usa isto quando activeSession é null.
+    var gameUiState by remember { mutableStateOf(conteudoInicialDeEstadoDeJogo()) }
+    var activeSession by remember { mutableStateOf<ActiveSession?>(null) }
+    var pendingSessionStart by remember { mutableStateOf<PendingSessionStart?>(null) }
     // decisions/0048: nenhum id recolhido por padrão -- toda instância/tema nasce expandido;
     // alternar um toque num item expansível soma ou tira o id dele deste conjunto.
     var collapsedNavigationEntryIds by remember { mutableStateOf(emptySet<String>()) }
     // Campo "Tempo de ociosidade" (EI-NAV-05) começa vazio -- EI-CFG-01 diz que esse número é
-    // sempre escolhido por quem configura a sessão, nunca pelo motor.
+    // sempre escolhido por quem configura a sessão, nunca pelo motor; unidade do texto decidida
+    // em decisions/0049.
     var idleThresholdText by remember { mutableStateOf("") }
     // decisions/0045: null enquanto ninguém marcou "lembrar minha escolha" ainda.
     val rememberedConsent by consentChoiceFlow(context).collectAsState(initial = null)
@@ -113,6 +146,27 @@ fun MotorApp() {
         if (uri != null) {
             importResult = importPickedContentPackage(context, uri)
         }
+    }
+
+    // EI-REG-02: relatório ao final de TODA sessão, não só ao sair -- reaproveitado nos dois
+    // pontos que levam a AppScreen.Result (sair confirmado, terminar sem próximo evento), nunca
+    // duplicado entre eles. sanitizeFileNameBase (não sanitizeInstanceFileName, que acrescenta
+    // ".zip" -- é pro pacote guardado, não pro relatório) devolve só o nome base seguro.
+    fun writeSessionReport(instanceName: String, csv: String, pdfLines: List<String>) {
+        val fileBaseName = sanitizeFileNameBase(instanceName)
+        writeReportCsv(context, "$fileBaseName.csv", csv) {}
+        writeReportPdf(context, "$fileBaseName.pdf", renderReportPdf(pdfLines)) {}
+    }
+
+    // Reaproveitado pelos dois caminhos que terminam uma sessão de verdade (sair confirmado,
+    // terminar sem próximo evento) -- nunca duplicado entre eles. onExitConfirmed (decisions/0023)
+    // já grava o relatório e limpa o estado retomável, nessa ordem, mesmo sem a tela de Resultado
+    // disparar isso sozinha.
+    fun finishSessionAndShowResult(session: ActiveSession) {
+        session.viewModel.onExitConfirmed { csv, pdfLines ->
+            writeSessionReport(session.instanceName, csv, pdfLines)
+        }
+        current = AppScreen.Result
     }
 
     when (val screen = current) {
@@ -164,34 +218,76 @@ fun MotorApp() {
             onSelectFileRequested = { importDocumentLauncher.launch(arrayOf("application/zip")) },
             onBackRequested = { current = AppScreen.Navigation },
         )
-        is AppScreen.Configuration -> SessionConfigurationScreen(
-            isTabletLayout = currentWindowAdaptiveInfo().windowSizeClass
-                .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
-            startingPositionOptions = conteudoInicialDePosicoesDeInicio(),
-            selectedStartingPosition = conteudoInicialDePosicoesDeInicio().firstOrNull() ?: 1,
-            onStartingPositionSelected = {},
-            eventConfigs = configs,
-            selectedEventName = configs.firstOrNull()?.eventName,
-            onEventSelected = {},
-            onSkipAvailableChanged = { _, _ -> },
-            onHintThresholdChanged = { _, _ -> },
-            onStudyThresholdChanged = { _, _ -> },
-            idleThresholdText = idleThresholdText,
-            onIdleThresholdChanged = { idleThresholdText = it },
-            onStartSessionRequested = {
-                // decisions/0045: sem escolha lembrada, passa por Consentimento antes do jogo;
-                // com escolha lembrada, vai direto -- EI-REG-03 (pedir no momento de registrar
-                // dado de identificação) já foi atendido numa sessão anterior.
-                if (rememberedConsent == null) {
-                    current = AppScreen.Consent
-                } else {
-                    gameUiState = conteudoInicialDeResumoDeJogo()
-                    current = AppScreen.Game
-                }
-            },
-            rememberedConsentGiven = rememberedConsent?.given,
-            onConsentReminderClicked = { current = AppScreen.Consent },
-        )
+        is AppScreen.Configuration -> {
+            val selection = screen.selection
+            // remember(selection): cada seleção nova (tocar noutro evento na Navegação) começa
+            // com configuração própria, nunca arrastando a edição de uma seleção anterior.
+            val sessionEventNamesInScope = remember(selection) { sessionScopeEventNames(selection) }
+            var eventConfigs by remember(selection) {
+                mutableStateOf(initialEventConfigs(selection.instance, sessionEventNamesInScope))
+            }
+            var selectedStartingPosition by remember(selection) { mutableStateOf(1) }
+            var selectedEventNameForTablet by remember(selection) {
+                mutableStateOf(sessionEventNamesInScope.firstOrNull())
+            }
+
+            SessionConfigurationScreen(
+                isTabletLayout = currentWindowAdaptiveInfo().windowSizeClass
+                    .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
+                startingPositionOptions = (1..selection.event.frames.size).toList(),
+                selectedStartingPosition = selectedStartingPosition,
+                onStartingPositionSelected = { selectedStartingPosition = it },
+                eventConfigs = eventConfigs,
+                selectedEventName = selectedEventNameForTablet,
+                onEventSelected = { selectedEventNameForTablet = it },
+                onSkipAvailableChanged = { eventName, value ->
+                    eventConfigs = eventConfigs.map {
+                        if (it.eventName == eventName) it.copy(skipAvailable = value) else it
+                    }
+                },
+                onHintThresholdChanged = { eventName, value ->
+                    eventConfigs = eventConfigs.map {
+                        if (it.eventName == eventName) it.copy(hintThresholdText = value) else it
+                    }
+                },
+                onStudyThresholdChanged = { eventName, value ->
+                    eventConfigs = eventConfigs.map {
+                        if (it.eventName == eventName) it.copy(studyThresholdText = value) else it
+                    }
+                },
+                idleThresholdText = idleThresholdText,
+                onIdleThresholdChanged = { idleThresholdText = it },
+                onStartSessionRequested = {
+                    val pending = PendingSessionStart(
+                        instance = selection.instance,
+                        configuration = buildSessionConfiguration(
+                            eventNames = sessionEventNamesInScope,
+                            eventConfigs = eventConfigs,
+                            startingPosition = selectedStartingPosition,
+                            idleThresholdMillis = idleThresholdMillisFrom(idleThresholdText),
+                        ),
+                        initialState = SessionState(
+                            expectedEventName = sessionEventNamesInScope.first(),
+                            expectedPosition = selectedStartingPosition,
+                            paused = false,
+                            log = emptyList(),
+                        ),
+                    )
+                    // decisions/0045: sem escolha lembrada, passa por Consentimento antes do jogo;
+                    // com escolha lembrada, vai direto -- EI-REG-03 (pedir no momento de registrar
+                    // dado de identificação) já foi atendido numa sessão anterior.
+                    if (rememberedConsent == null) {
+                        pendingSessionStart = pending
+                        current = AppScreen.Consent
+                    } else {
+                        activeSession = activateSession(pending, context)
+                        current = AppScreen.Game
+                    }
+                },
+                rememberedConsentGiven = rememberedConsent?.given,
+                onConsentReminderClicked = { current = AppScreen.Consent },
+            )
+        }
         AppScreen.Consent -> ConsentScreen(
             consentText = conteudoInicialDeTextoDeConsentimento(),
             // EI-REG-03: "Continuar" nunca trava a sessão -- sem "Li e concordo" (given = false),
@@ -203,28 +299,68 @@ fun MotorApp() {
                         if (rememberChoice) RememberedConsent(given = given) else null,
                     )
                 }
-                gameUiState = conteudoInicialDeResumoDeJogo()
+                pendingSessionStart?.let { pending ->
+                    activeSession = activateSession(pending, context)
+                    pendingSessionStart = null
+                }
                 current = AppScreen.Game
             },
         )
-        AppScreen.Game -> SessionGameScreen(
-            uiState = gameUiState,
-            onScreenAcknowledged = {},
-            onSkipRequested = {},
-            onContinueRequested = { current = AppScreen.Result },
-            onExitRequested = { gameUiState = gameUiState.copy(exitConfirmationRequested = true) },
-            onExitCancelled = { gameUiState = gameUiState.copy(exitConfirmationRequested = false) },
-            onExitConfirmed = { current = AppScreen.Result },
-            onPauseRequested = { current = AppScreen.Paused(configs.firstOrNull()?.eventName ?: "") },
-        )
-        AppScreen.Result -> ResultScreen(
-            errorCount = 0,
-            skipCount = 0,
-            pauseCount = 0,
-            onExportCsv = {},
-            onExportPdf = {},
-            onShare = {},
-            onBackToNavigation = { current = AppScreen.Navigation },
-        )
+        AppScreen.Game -> {
+            val session = activeSession
+            if (session != null) {
+                val uiState by session.viewModel.uiState.collectAsState()
+                SessionGameScreen(
+                    uiState = uiState,
+                    onScreenAcknowledged = session.viewModel::onScreenAcknowledged,
+                    onSkipRequested = session.viewModel::onSkipRequested,
+                    onContinueRequested = {
+                        val hasNextEvent = when (val gameScreen = uiState.screen) {
+                            is SessionScreen.EventSummary -> gameScreen.hasNextEvent
+                            is SessionScreen.SkipMessageShown -> gameScreen.hasNextEvent
+                            else -> false
+                        }
+                        if (hasNextEvent) {
+                            session.viewModel.onContinueRequested()
+                        } else {
+                            finishSessionAndShowResult(session)
+                        }
+                    },
+                    onExitRequested = session.viewModel::onExitRequested,
+                    onExitCancelled = session.viewModel::onExitCancelled,
+                    onExitConfirmed = { finishSessionAndShowResult(session) },
+                    onPauseRequested = {
+                        session.viewModel.onPauseRequested()
+                        current = AppScreen.Paused(session.viewModel.currentEventName())
+                    },
+                )
+            } else {
+                SessionGameScreen(
+                    uiState = gameUiState,
+                    onScreenAcknowledged = {},
+                    onSkipRequested = {},
+                    onContinueRequested = { current = AppScreen.Result },
+                    onExitRequested = { gameUiState = gameUiState.copy(exitConfirmationRequested = true) },
+                    onExitCancelled = { gameUiState = gameUiState.copy(exitConfirmationRequested = false) },
+                    onExitConfirmed = { current = AppScreen.Result },
+                    onPauseRequested = { current = AppScreen.Paused("") },
+                )
+            }
+        }
+        AppScreen.Result -> {
+            val session = activeSession
+            ResultScreen(
+                errorCount = session?.viewModel?.errorCount() ?: 0,
+                skipCount = session?.viewModel?.skipCount() ?: 0,
+                pauseCount = session?.viewModel?.pauseCount() ?: 0,
+                onExportCsv = {},
+                onExportPdf = {},
+                onShare = {},
+                onBackToNavigation = {
+                    activeSession = null
+                    current = AppScreen.Navigation
+                },
+            )
+        }
     }
 }

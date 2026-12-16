@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.15.0 |
-| Data | 14-12-2026 |
+| Versão | 0.17.0 |
+| Data | 16-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -428,6 +428,137 @@ limiares de dica e de pular, tempo de ociosidade).
   pendência própria, registrada em `tasks.md`, fora do alcance de
   [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>).
 
+### <a id="2026-12-16-tempo-de-ociosidade-sem-unidade-decidida"></a>2026-12-16 — Campo "Tempo de ociosidade" da tela de Configuração nunca teve a unidade decidida em nenhum documento
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* a tela de Configuração da sessão sempre teve um campo de texto livre pra "Tempo
+de ociosidade" (EI-NAV-05), mas nenhum documento da cascata nem nenhuma ADR dizia se o número
+digitado ali representa segundos, minutos ou milissegundos — resolvido agora em
+[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>).
+
+*Detalhe técnico:*
+- `EI-NAV-05` e `EI-PAU-06` (Especificação, seções 6.15 e 6.12) fixam que esse valor é "escolhido
+  na configuração de cada sessão" e vira `idleThresholdMillis` (`SessionConfiguration`,
+  `core/report`) — nenhum dos dois, nem
+  [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>) (mecanismo do
+  gatilho), decidia a unidade do texto que a pessoa digita.
+- `SessionConfigurationScreen.kt` já recebia esse campo como `idleThresholdText: String` antes
+  desta tarefa, sem nenhuma conversão consumindo esse texto em lugar nenhum — `SessionViewModel`
+  nunca era instanciado.
+- Resolvido em [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>):
+  texto interpretado em segundos.
+
+### <a id="2026-12-16-leitura-de-peca-ainda-nao-chega-no-sessionviewmodel-real"></a>2026-12-16 — Leitura de peça por NFC ou Bluetooth ainda não chega no `SessionViewModel` de verdade
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* mesmo com `SessionViewModel` passando a ser instanciado de verdade dentro de
+`MotorApp()` nesta tarefa, nenhum código liga isso à leitura física de peça — jogar com peça física
+de verdade continua impossível; só os controles de tela (pular, continuar, sair, pausar) funcionam
+de ponta a ponta hoje.
+
+*Detalhe técnico:*
+- [decisions/0020](<../decisions/0020-ligacao-entre-leitura-de-peca-e-a-tela.md>) já previa que
+  "`MainActivity`... continua gerenciando a leitura de NFC e a ligação com `BleAccessoryService`,
+  só repassando cada aviso pro `ViewModel` por função direta" — as duas propriedades que existem
+  especificamente pra isso (`MainActivity.pieceReadListener`, `.radioStateListener`) continuam
+  sempre `null`; nada as atribui, e `BleAccessoryService` nunca é vinculado (*bind*) a partir de
+  `MotorApp()`.
+- Não resolvido nesta tarefa, de propósito: `MotorApp()` hoje é testado via Robolectric sem uma
+  `MainActivity` real hospedando o teste (`MotorAppTest.kt`, `createComposeRule()`); ligar o rádio
+  exigiria decidir *como* repassar essa referência pra dentro do Composable (por exemplo,
+  `LocalContext.current as MainActivity`, ou um parâmetro novo em `MotorApp()`) sem quebrar essa
+  testabilidade — escolha real entre alternativas, fora do alcance desta tarefa (que era ligar o
+  `ViewModel` à tela, não ao rádio). Pendência registrada em [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-16-botoes-de-exportar-compartilhar-do-resultado-continuam-sem-ligacao"></a>2026-12-16 — Botões de exportar/compartilhar da tela de Resultado continuam sem ligação real
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* a tela de Resultado já mostra os três números reais (erros, pulos, pausas) depois
+desta tarefa, mas os três botões (Exportar CSV, Exportar PDF, Compartilhar) continuam sem nenhum
+efeito — tocar neles não faz nada.
+
+*Detalhe técnico:*
+- `MotorApp.kt`: `onExportCsv = {}`, `onExportPdf = {}`, `onShare = {}`, sem relação com os três
+  arquivos já escritos e testados (`app/report/ReportFileWriter.kt`, `ReportPdfRenderer.kt`,
+  `ReportShareIntent.kt`).
+- Não é regressão desta tarefa — os três botões já eram sem efeito antes dela. `EI-PAU-04`/
+  [decisions/0023](<../decisions/0023-geracao-do-relatorio-de-saida-antes-de-apagar-a-sessao.md>)
+  só exigem o relatório gravado automaticamente ao sair ou ao terminar a sessão (mecanismo
+  reaproveitado em `onExitConfirmed`, ver
+  [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>)),
+  nunca que os botões da própria tela de Resultado funcionem — esses servem só pra consultar ou
+  compartilhar de novo depois (`EI-REG-06`/`EI-REG-07`), uso que continua impossível. Pendência
+  registrada em [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp"></a>2026-12-16 — Limite de `ReportPdfRenderer.kt` sob Robolectric também bloqueia teste de integração de `MotorApp()`
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* `ReportPdfRenderer.kt` já não era testável com Robolectric
+([decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>), nota de
+acompanhamento) — esse mesmo limite agora também bloqueia qualquer teste que clique de verdade em
+"confirmar saída" ou "terminar a sessão" dentro de `MotorApp()`, porque os dois caminhos passam a
+escrever o relatório de verdade (CSV e PDF).
+
+*Detalhe técnico:*
+- Raciocínio completo em
+  [analysis.md#2026-12-16-robolectric-e-pdfdocument-ao-ligar-sessionviewmodel-de-verdade](<analysis.md#2026-12-16-robolectric-e-pdfdocument-ao-ligar-sessionviewmodel-de-verdade>);
+  não repetido aqui.
+- `MotorAppTest.kt` ajustado pra parar no ponto seguro de verificar (a confirmação de saída
+  aparece); o trecho que chega no Resultado e volta pra Navegação segue sem teste automatizado,
+  mesma categoria de `ReportPdfRenderer.kt` — pendência registrada em
+  [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-16-nome-de-arquivo-do-relatorio-reaproveitava-sanitizacao-do-pacote-zip"></a>2026-12-16 — Nome de arquivo do relatório reaproveitava a sanitização do pacote `.zip`, com extensão errada
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* o relatório da sessão (CSV e PDF) estava sendo escrito com nome errado — por
+exemplo, "Instância.zip.csv" em vez de "Instância.csv" — porque a função usada pra montar esse nome
+foi escrita pra outro propósito (nomear o pacote de conteúdo guardado), não pro relatório.
+
+*Detalhe técnico:*
+- `sanitizeInstanceFileName` (`core/content/ContentPackageStorage.kt`) sempre acrescenta `.zip` ao
+  final — correto pro pacote de conteúdo guardado, mas `MotorApp.kt` reaproveitava essa mesma função
+  pra montar o nome base do relatório, antes de concatenar `.csv`/`.pdf` por cima.
+- Achado na revisão independente desta tarefa, antes de qualquer pessoa jogar uma sessão real —
+  nenhum teste cobria `writeSessionReport`/o nome final do arquivo.
+- Resolvido extraindo `sanitizeFileNameBase` (mesma regra de caractere seguro, sem a extensão fixa)
+  em `ContentPackageStorage.kt`, reaproveitada tanto por `sanitizeInstanceFileName` (acrescenta
+  `.zip`) quanto por `MotorApp.kt` (acrescenta `.csv`/`.pdf`) — nunca duas expressões regulares
+  iguais em dois lugares.
+
+### <a id="2026-12-16-tema-ordenado-sem-nenhum-evento-ordenado-derruba-sessionscope"></a>2026-12-16 — Tema "com ordem" sem nenhum evento "com ordem", no meio de uma cadeia de mais de um tema, derruba `SessionScope.kt`
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* o esquema de dado permite um tema marcado "com ordem" cujos eventos são todos
+"avulsos" — uma combinação que nenhum documento decide o que significa. Se uma sessão atravessar
+esse tema no meio do caminho (nem como ponto de entrada, nem como o último), o aplicativo trava.
+
+*Detalhe técnico:*
+- `core/session/SessionScope.kt`, função `sessionEventNames`: pra cada tema do alcance que não é
+  o primeiro nem o último (`fromTheme`/`untilTheme`), calcula `orderedEvents.minBy{...}`/
+  `.maxBy{...}` (sem `OrNull`) sobre os eventos "com ordem" daquele tema — se essa lista vier vazia,
+  as duas funções lançam `NoSuchElementException`, derrubando o aplicativo em vez de mostrar
+  qualquer erro pra quem joga.
+- Não é código desta tarefa — `SessionScope.kt` já existia assim desde
+  [decisions/0028](<../decisions/0028-combinacao-do-recorte-de-temas-e-eventos-numa-sessao.md>); só
+  ficou alcançável agora que `SessionConfigurationBuilder.kt` (esta tarefa) monta sessões reais que
+  atravessam mais de um tema, a partir de conteúdo importado de verdade, em vez de nunca ser
+  chamado com dado real.
+- `sessionScopeEventNames` (`app/ui/SessionConfigurationBuilder.kt`, esta tarefa) protege só o
+  cálculo do próprio alcance (`untilTheme`/`untilEvent`) com um valor de reserva — não protege, e
+  não tem como proteger de fora, os `minBy`/`maxBy` internos de `SessionScope.kt`, que presumem
+  (sem o esquema de dado garantir) que todo tema "com ordem" incluído no recorte tem pelo menos um
+  evento "com ordem".
+- Sem correção nesta tarefa — decidir o que fazer (recusar esse conteúdo na importação, tratar
+  esse tema como avulso, ou proteger `SessionScope.kt` com um valor de reserva) é escolha real
+  entre alternativas, registrada como pendência em [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -454,5 +585,7 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.13.0 | 07-09-2026 | Achado "'Continuar' da tela de Consentimento bloqueia a sessão inteira sem aceitar os termos" acrescentado. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) tornou a tela alcançável de verdade pela primeira vez |
 | 0.14.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.15.0 | 14-12-2026 | Achado "Retomar uma sessão pausada também depende de `SessionConfiguration`, nunca persistida" acrescentado. | Pesquisa para resolução da pendência "Decidir onde o conteúdo importado fica guardado" |
+| 0.16.0 | 16-12-2026 | Quatro achados novos: unidade do campo "Tempo de ociosidade" nunca decidida (fechado por decisions/0049), leitura de peça ainda não chega no `SessionViewModel` real, botões de exportar/compartilhar do Resultado continuam sem ligação, e o limite do Robolectric com `PdfDocument` também bloqueia teste de integração de `MotorApp()`. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
+| 0.17.0 | 16-12-2026 | Dois achados novos: nome de arquivo do relatório reaproveitava a sanitização do pacote `.zip` (corrigido), e tema "com ordem" sem nenhum evento "com ordem" derruba `SessionScope.kt` (não corrigido, pendência nova). | Revisão independente dos arquivos desta tarefa |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

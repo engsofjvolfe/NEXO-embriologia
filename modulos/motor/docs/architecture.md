@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.59.0 |
-| Data | 15-12-2026 |
+| Versão | 0.61.0 |
+| Data | 16-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -997,7 +997,9 @@ Encadeamento das telas já escritas, conferido contra o protótipo navegável j�
 ```
 AppScreen.Paused         "Retomar" -> AppScreen.Game
                           "Sair da sessão" -> deleteSessionState (core/session) -> AppScreen.Navigation
-AppScreen.Navigation     escolher um item -> AppScreen.Configuration
+AppScreen.Navigation     tocar numa instância ou tema -> expande/recolhe esse nível (decisions/0030),
+                          continua em AppScreen.Navigation
+                          tocar num evento (nível-folha) -> AppScreen.Configuration, com a seleção real
                           "Importar conteúdo" -> AppScreen.ImportContent
 AppScreen.ImportContent  "Voltar" -> AppScreen.Navigation
 AppScreen.Configuration  "Iniciar sessão", sem escolha de consentimento lembrada -> AppScreen.Consent
@@ -1020,6 +1022,35 @@ decisions/0046) — o pacote escolhido é validado e guardado de fato, com o res
 (`ImportScreenResult.Accepted`/`Rejected`) mostrado na tela, em vez do `onSelectFileRequested = {}`
 vazio de antes.
 
+`AppScreen.Navigation` percorre de verdade a hierarquia das instâncias já guardadas (instância →
+tema → evento, `listStoredContentInstances`, decisions/0046), em vez do dado de exemplo fixo de
+antes — fecha a pendência "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a
+hierarquia..." (`tasks.md`). `app/ui/NavigationEntries.kt` faz essa conversão; forma de cada tipo
+decidida em [decisions/0048](<../decisions/0048-estrutura-de-dado-do-acordeao-de-navegacao.md>):
+
+```
+app/ui/NavigationEntries.kt
+  NavigationSelection       instance/theme/event reais escolhidos como ponto de entrada de sessão
+  NavigationExpansionState  quais instâncias/temas estão expandidos agora -- toggleInstance, toggleTheme
+  NavigationListing         entries (prontas pra NavigationScreen) + eventSelections (id da
+                             entrada-folha -> NavigationSelection)
+  navigationListing(instances: List<ContentInstance>, expansion: NavigationExpansionState): NavigationListing
+  NavigationEntry.isInstanceEntry/.isThemeEntry   nomeiam os dois valores de depth que
+                             MotorApp.kt precisa distinguir -- decisions/0048, nota de
+                             acompanhamento (16-12-2026)
+```
+
+Dentro de `MotorApp()`, `navigationExpansion` (estado lembrado pelo Compose) e a releitura de
+`listStoredContentInstances` a cada composição (decisions/0046: custo de reler desprezível, nunca
+duas representações do mesmo pacote podendo divergir) alimentam `navigationListing`.
+`onEntryClicked`: entrada-folha (id presente em `eventSelections`) leva a
+`AppScreen.Configuration(selection)`; entrada de profundidade 0 alterna expansão de instância;
+qualquer outra (profundidade 1) alterna expansão de tema. `AppScreen.Configuration` passa a
+carregar essa seleção (`selection: NavigationSelection`) -- ainda não consumida por
+`SessionConfigurationScreen` nem por `ConsentScreen`, que continuam recebendo dado de exemplo fixo
+(ver limitações abaixo); existir e estar disponível é o que esta pendência resolve, consumir de
+verdade é a pendência seguinte.
+
 O rótulo "continuar (fim de sessão)" descreve o comportamento de hoje, não uma regra fixa: o botão
 "Continuar"/"Ver resultado" sempre leva ao Resultado, porque `MotorApp()` ainda não distingue
 "terminou este evento, tem próximo" de "terminou a sessão inteira" — a mesma limitação já
@@ -1034,16 +1065,8 @@ nenhum limiar copiado à mão pro código do motor — ver
 escolha de consentimento lembrada entre sessões:
 [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>).
 
-Quatro limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
+Três limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
 
-- **O pacote guardado por `storeContentPackage` ainda não aparece na lista de
-  `AppScreen.Navigation`.** `entries` continua vindo de `conteudoInicialDeNavegacao()`, dado de
-  exemplo fixo (`ConteudoInicial.kt`, decisions/0042) — a Navegação ainda não tem nenhuma lógica
-  real de percorrer a hierarquia (instância → tema → evento) nem de reagir a toque pra expandir um
-  nível; `onEntryClicked` ignora qual entrada foi tocada. Resolver onde o conteúdo fica guardado
-  ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)) não resolve,
-  sozinho, essa lógica de navegação ainda inexistente. Registrado como pendência em
-  [`tasks.md`](tasks.md).
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
   partir do `SessionState` já lido do arquivo: `SessionState` (decisions/0027) não guarda a que
@@ -1058,14 +1081,11 @@ Quatro limitações explícitas, nenhuma delas escondida atrás de dado de exemp
   `SessionGameScreen` com `onScreenAcknowledged`/`onSkipRequested` vazios (nenhum efeito real
   sobre uma tentativa), e `AppScreen.Result` sempre mostra `errorCount = 0`, `skipCount = 0`,
   `pauseCount = 0`, fixos, em vez de vir do registro real da sessão (`core/session`, já escrito e
-  testado). A causa raiz já não é a ausência de um `ContentInstance` real (`storeContentPackage`
-  já entrega isso) — é a primeira limitação acima: sem a Navegação sabendo escolher um evento real
-  dentro de uma instância guardada, `AppScreen.Configuration` segue sem nenhum alcance de sessão
-  real pra configurar. Registrado como pendência em [`tasks.md`](tasks.md).
+  testado). Detalhe da causa raiz atual: [`tasks.md`](tasks.md), pendência "Ligar `SessionViewModel`
+  de verdade...".
 - **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
-  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Mesma causa raiz da
-  limitação acima — sem a Navegação escolhendo uma instância real, não existe `ContentInstance` de
-  onde extrair esses dois campos. Registrado como pendência em [`tasks.md`](tasks.md).
+  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Detalhe em
+  [`tasks.md`](tasks.md), pendência "Ligar a tela de Consentimento de verdade...".
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1291,5 +1311,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.57.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.58.0 | 14-12-2026 | Pacote `content` ganha `ContentPackageStorage.kt` (guarda, lista e substitui pacotes importados); `AppScreen.ImportContent` passa a chamar de verdade o seletor de arquivo e essa guarda. Seção "Ponto de entrada real (MotorApp)" reescrita: duas das três limitações (Navegação sem lógica real, `SessionViewModel` nunca instanciado) corrigidas para não apontar mais pra "onde guardar o conteúdo" como causa raiz; terceira limitação nova (retomar sessão pausada) aponta pra achado novo em `findings.md`. | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
 | 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
+| 0.60.0 | 16-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha a API de `app/ui/NavigationEntries.kt` (NavigationSelection, NavigationExpansionState, NavigationListing, navigationListing) e a descrição real do encadeamento (expandir instância/tema, selecionar evento); tabela de encadeamento corrigida. Primeira limitação ("pacote guardado não aparece na Navegação") removida, resolvida; as duas restantes têm a causa raiz atualizada, agora apontando pra `tasks.md` em vez de repeti-la aqui. | Resolução de [decisions/0048](<../decisions/0048-estrutura-de-dado-do-acordeao-de-navegacao.md>) |
+| 0.61.0 | 16-12-2026 | API de `app/ui/NavigationEntries.kt` ganha `NavigationEntry.isInstanceEntry`/`.isThemeEntry`. | Nota de acompanhamento em [decisions/0048](<../decisions/0048-estrutura-de-dado-do-acordeao-de-navegacao.md>), achado na revisão de código |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
+import org.nexo.motor.core.content.listStoredContentInstances
 import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.session.deleteSessionState
 import org.nexo.motor.core.session.loadSessionState
@@ -65,7 +66,11 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
 private sealed interface AppScreen {
     data class Paused(val eventName: String) : AppScreen
     data object Navigation : AppScreen
-    data object Configuration : AppScreen
+
+    // `selection` é o evento real escolhido na Navegação como ponto de entrada da sessão --
+    // ainda não consumido por SessionConfigurationScreen (continua recebendo dado de exemplo),
+    // porque isso é a pendência seguinte, "Ligar SessionViewModel de verdade..." (tasks.md).
+    data class Configuration(val selection: NavigationSelection) : AppScreen
     data object Consent : AppScreen
     data object ImportContent : AppScreen
     data object Game : AppScreen
@@ -92,6 +97,9 @@ fun MotorApp() {
     }
     var gameUiState by remember { mutableStateOf(conteudoInicialDeResumoDeJogo()) }
     val configs = conteudoInicialDeConfiguracoesDeEvento()
+    // decisions/0030: quais instâncias/temas estão abertos agora no acordeão de navegação --
+    // evento nunca expande (é sempre o nível-folha, navigationListing nunca marca expandable).
+    var navigationExpansion by remember { mutableStateOf(NavigationExpansionState()) }
     // Campo "Tempo de ociosidade" (EI-NAV-05) começa vazio -- EI-CFG-01 diz que esse número é
     // sempre escolhido por quem configura a sessão, nunca pelo motor.
     var idleThresholdText by remember { mutableStateOf("") }
@@ -116,22 +124,35 @@ fun MotorApp() {
                 current = AppScreen.Navigation
             },
         )
-        AppScreen.Navigation -> NavigationScreen(
-            searchText = "",
-            onSearchTextChanged = {},
-            entries = conteudoInicialDeNavegacao(),
-            onEntryClicked = { current = AppScreen.Configuration },
-            onImportContentRequested = {
-                importResult = null
-                current = AppScreen.ImportContent
-            },
-        )
+        AppScreen.Navigation -> {
+            // decisions/0046: relistar a cada composição, nunca guardar cópia à parte -- o custo
+            // de reler é desprezível perto do risco de duas representações divergentes do mesmo
+            // pacote (mesmo raciocínio já usado lá pra listStoredContentInstances em si).
+            val listing = navigationListing(listStoredContentInstances(contentPackagesDirectory(context)), navigationExpansion)
+            NavigationScreen(
+                searchText = "",
+                onSearchTextChanged = {},
+                entries = listing.entries,
+                onEntryClicked = { entry ->
+                    val selection = listing.eventSelections[entry.id]
+                    when {
+                        selection != null -> current = AppScreen.Configuration(selection)
+                        entry.isInstanceEntry -> navigationExpansion = navigationExpansion.toggleInstance(entry.id)
+                        entry.isThemeEntry -> navigationExpansion = navigationExpansion.toggleTheme(entry.id)
+                    }
+                },
+                onImportContentRequested = {
+                    importResult = null
+                    current = AppScreen.ImportContent
+                },
+            )
+        }
         AppScreen.ImportContent -> ImportContentScreen(
             result = importResult,
             onSelectFileRequested = { importDocumentLauncher.launch(arrayOf("application/zip")) },
             onBackRequested = { current = AppScreen.Navigation },
         )
-        AppScreen.Configuration -> SessionConfigurationScreen(
+        is AppScreen.Configuration -> SessionConfigurationScreen(
             isTabletLayout = currentWindowAdaptiveInfo().windowSizeClass
                 .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
             startingPositionOptions = conteudoInicialDePosicoesDeInicio(),

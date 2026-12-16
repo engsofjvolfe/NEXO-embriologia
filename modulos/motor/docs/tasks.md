@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.76.0 |
-| Data | 15-12-2026 |
+| Versão | 0.77.0 |
+| Data | 16-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,26 +48,6 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Fazer a lista de `AppScreen.Navigation` percorrer de verdade a
-      hierarquia das instâncias já guardadas (instância → tema →
-      evento), em vez do dado de exemplo fixo de hoje.**
-
-      *Resumo simples:* a tela de Navegação sempre mostra a mesma
-      lista de exemplo, mesmo depois de importar um pacote de conteúdo
-      de verdade — falta ler as instâncias já guardadas e montar a
-      lista real a partir delas.
-
-      *Detalhe técnico:* `MotorApp.kt` sempre chama
-      `conteudoInicialDeNavegacao()` (conteúdo de exemplo), nunca
-      `listStoredContentInstances` (já escrita e testada — ver
-      [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)).
-      Falta decidir como a hierarquia completa (instância, tema,
-      evento) vira as entradas do acordeão de
-      [decisions/0030](<../decisions/0030-padrao-de-navegacao-hierarquica-de-conteudo.md>)
-      — hoje nunca desenhado a partir de dado real. Bloqueia também a
-      pendência seguinte (ligar `SessionViewModel`), que precisa de
-      uma instância escolhida de verdade antes de montar a sessão.
-
 - [ ] **Ligar `SessionViewModel` de verdade à tela de jogo dentro de
       `MotorApp.kt` — hoje a interação de jogo e os números da tela de
       Resultado são só demonstração, sem lógica real por trás.**
@@ -92,12 +72,12 @@ Convenção dos códigos citados aqui:
       [findings.md](<findings.md#2026-09-03-valores-de-preenchimento-sem-significado-quando-a-lista-de-exemplo-esta-vazia>).
       Guardar o pacote de conteúdo importado já está resolvido
       ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>));
-      o bloqueio agora é a pendência acima ("Fazer a lista de
-      Navegação percorrer de verdade a hierarquia...") — o construtor
-      de `SessionViewModel`
+      a pendência "Fazer a lista de Navegação percorrer de verdade a
+      hierarquia..." também (ver Resolvidas) — falta só usar esse
+      resultado: o construtor de `SessionViewModel`
       ([decisions/0026](<../decisions/0026-forma-de-sessionstate-tipos-de-content-e-construtor-do-viewmodel.md>))
-      exige um `ContentInstance` real, escolhido pela pessoa na
-      Navegação, que ainda não existe de verdade ali. Mesma causa
+      exige um `ContentInstance` real, que a Navegação já escolhe, mas
+      que `SessionConfigurationScreen` ainda não lê. Mesma causa
       também explica a inconsistência entre `onStartSessionRequested`
       (usa `conteudoInicialDeResumoDeJogo()`) e `onResumeRequested`
       (usa `conteudoInicialDeEstadoDeJogo()`) — igualar as duas
@@ -123,8 +103,8 @@ Convenção dos códigos citados aqui:
       ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)),
       então já existe, em disco, um `ContentPackageArchive` acessível
       de onde carregar a imagem de verdade — falta só a mesma ligação
-      de navegação/`SessionViewModel` das duas pendências acima, sem a
-      qual a tela nunca recebe uma instância real pra mostrar. Sem essa
+      de `SessionViewModel` da pendência acima, sem a qual a tela
+      nunca recebe uma instância real pra mostrar. Sem essa
       ligação, o teste de hoje só provaria a interpolação de string,
       não o comportamento exigido por `DA-RET-05` (documento 4, Projeto
       Arquitetônico: "mostra o marco zero, o fotograma anterior, ou a
@@ -142,11 +122,10 @@ Convenção dos códigos citados aqui:
       texto de exemplo de sempre.
 
       *Detalhe técnico:* falta só a mesma ligação de
-      navegação/`SessionViewModel` das pendências acima ("Fazer a
-      lista de Navegação...", "Ligar `SessionViewModel` de
-      verdade...", "Escrever o teste do estado Referência...") — sem
-      ela, `MotorApp()` nunca tem um `ContentInstance` real em mãos pra
-      passar pro Consentimento.
+      `SessionViewModel` das pendências acima ("Ligar
+      `SessionViewModel` de verdade...", "Escrever o teste do estado
+      Referência...") — `MotorApp()` já tem a seleção real em mãos,
+      mas `ConsentScreen.kt` ainda não a recebe.
 
 - [ ] **Persistir a configuração da sessão (`SessionConfiguration`) e
       a instância a que ela pertence, pra retomar uma sessão pausada
@@ -820,6 +799,14 @@ Convenção dos códigos citados aqui:
       Ligar isso de verdade à tela de Consentimento segue como
       pendência própria, acima. Testado ao vivo: `gradlew :core:test
       :app:testDebugUnitTest :app:assembleDebug`, `BUILD SUCCESSFUL`.
+- [x] **Fazer a lista de `AppScreen.Navigation` percorrer de verdade a
+      hierarquia das instâncias já guardadas (instância → tema →
+      evento), em vez do dado de exemplo fixo de antes.** Resolvido —
+      ver
+      [decisions/0048](<../decisions/0048-estrutura-de-dado-do-acordeao-de-navegacao.md>).
+      `conteudoInicialDeNavegacao()` removida, sem mais nenhum uso.
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest`,
+      `BUILD SUCCESSFUL`.
 
 ## Referências
 
@@ -944,5 +931,6 @@ como mudança de conteúdo real. -->
 | 0.74.0 | 15-12-2026 | Pendência "Decidir como a tela de Consentimento informa a finalidade e o prazo real..." resolvida — movida para Resolvidas. Pendência nova "Ligar a tela de Consentimento de verdade à finalidade e ao prazo reais" acrescentada, bloqueada pela mesma ligação de navegação/`SessionViewModel` que as pendências "Fazer a lista de Navegação...", "Ligar `SessionViewModel` de verdade..." e "Escrever o teste do estado Referência..." já esperam. | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>) |
 | 0.75.0 | 15-12-2026 | Item resolvido "Decidir como a tela de Consentimento informa a finalidade..." ganha a confirmação de teste ao vivo, que faltava. | Suíte completa rodada de verdade (`:core:test :app:testDebugUnitTest :app:assembleDebug`), revelando um ajuste de fixture necessário em `SessionViewModelTest.kt` |
 | 0.76.0 | 15-12-2026 | Corrigida a colisão de numeração que a mescla de `develop` trouxe: a ADR desta tarefa ocupava o número `decisions/0046`, já usado por `develop` pra "armazenamento do conteúdo importado" (resolvida enquanto esta tarefa estava em andamento) — renumerada para `decisions/0047`, em todos os ponteiros deste documento. Pendência "Ligar a tela de Consentimento de verdade..." corrigida: a causa raiz não é mais "falta um `ContentInstance` real" (resolvida por `decisions/0046`, de `develop`) — é a mesma ligação de navegação/`SessionViewModel` que as pendências irmãs já esperam. | Reconciliação ao mesclar `develop` (`decisions/0046`, armazenamento do conteúdo importado) nesta worktree |
+| 0.77.0 | 16-12-2026 | Pendência "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a hierarquia..." resolvida — movida para Resolvidas. Pendências "Ligar `SessionViewModel` de verdade...", "Escrever o teste do estado Referência..." e "Ligar a tela de Consentimento de verdade..." perdem esse bloqueio, cada uma com a causa raiz restante precisada. | Resolução de [decisions/0048](<../decisions/0048-estrutura-de-dado-do-acordeao-de-navegacao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

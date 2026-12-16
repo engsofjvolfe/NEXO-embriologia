@@ -38,12 +38,31 @@ class MotorAppTest {
         saveConsentChoice(RuntimeEnvironment.getApplication(), null)
     }
 
+    // A tela de Navegação (decisions/0046) agora lê o diretório real de pacotes guardados --
+    // sem isso, "Evento 1" nunca apareceria pra nenhum teste clicar. Apaga antes de guardar de
+    // novo pelo mesmo motivo do @Before acima: não deixar resíduo de um método de teste pro
+    // outro dentro da mesma sandbox do Robolectric.
+    @Before
+    fun prepararConteudoRealDeNavegacao() {
+        val context = RuntimeEnvironment.getApplication()
+        contentPackagesDirectory(context).deleteRecursively()
+        storeFixtureContentPackage(context)
+    }
+
     private fun pausedSessionFile(): File =
         File(RuntimeEnvironment.getApplication().filesDir, PAUSED_SESSION_FILE_NAME)
+
+    // decisions/0030: evento é sempre o nível-folha do acordeão -- expandir a instância e o tema
+    // de teste (ContentPackageTestFixtures.kt) antes de "Evento 1" aparecer na lista.
+    private fun abrirInstanciaETemaDeTeste() {
+        composeTestRule.onNodeWithText("Instância de teste").performClick()
+        composeTestRule.onNodeWithText("Tema A").performClick()
+    }
 
     // decisions/0045: sem escolha de consentimento lembrada (caso padrão de todos os testes que só
     // querem chegar no jogo), "Iniciar sessão" passa por AppScreen.Consent antes de AppScreen.Game.
     private fun abrirConfiguracaoEIniciarSessao() {
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
         composeTestRule.onNodeWithText("Iniciar sessão").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Li e concordo").performClick()
@@ -157,10 +176,28 @@ class MotorAppTest {
     }
 
     @Test
+    fun `decisions0048 - tema e evento ficam escondidos ate a instancia e o tema serem expandidos`() {
+        pausedSessionFile().delete()
+
+        composeTestRule.setContent { MotorApp() }
+
+        composeTestRule.onNodeWithText("Tema A").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Evento 1").assertDoesNotExist()
+
+        composeTestRule.onNodeWithText("Instância de teste").performClick()
+        composeTestRule.onNodeWithText("Tema A").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Evento 1").assertDoesNotExist()
+
+        composeTestRule.onNodeWithText("Tema A").performClick()
+        composeTestRule.onNodeWithText("Evento 1").assertIsDisplayed()
+    }
+
+    @Test
     fun `EI-SES-02 - evento de exemplo com mais de uma posicao mostra a escolha Comecar em`() {
         pausedSessionFile().delete()
 
         composeTestRule.setContent { MotorApp() }
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
 
         composeTestRule.onNodeWithText("Começar em:").assertIsDisplayed()
@@ -199,6 +236,7 @@ class MotorAppTest {
     }
 
     private fun abrirConfiguracaoEIniciarSessaoSemIniciar() {
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
     }
 
@@ -207,6 +245,7 @@ class MotorAppTest {
         pausedSessionFile().delete()
 
         composeTestRule.setContent { MotorApp() }
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
         composeTestRule.onNodeWithText("Iniciar sessão").performScrollTo().performClick()
 
@@ -236,6 +275,7 @@ class MotorAppTest {
         runBlocking { saveConsentChoice(RuntimeEnvironment.getApplication(), RememberedConsent(given = true)) }
 
         composeTestRule.setContent { MotorApp() }
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
         composeTestRule.onNodeWithText("Iniciar sessão").performScrollTo().performClick()
 
@@ -250,6 +290,7 @@ class MotorAppTest {
         runBlocking { saveConsentChoice(RuntimeEnvironment.getApplication(), RememberedConsent(given = true)) }
 
         composeTestRule.setContent { MotorApp() }
+        abrirInstanciaETemaDeTeste()
         composeTestRule.onNodeWithText("Evento 1").performClick()
         composeTestRule.onNodeWithText("Identificação: ativada — toque pra rever o consentimento")
             .performScrollTo()

@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.78.0 |
+| Versão | 0.80.0 |
 | Data | 16-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -48,51 +48,6 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Ligar `SessionViewModel` de verdade à tela de jogo dentro de
-      `MotorApp.kt` — hoje a interação de jogo e os números da tela de
-      Resultado são só demonstração, sem lógica real por trás.**
-
-      *Resumo simples:* a tela de jogo mostra conteúdo de exemplo fixo
-      e nunca valida uma tentativa de verdade; a tela de Resultado
-      sempre mostra zero erros, zero pulos e zero pausas, não importa
-      o que aconteça durante a sessão.
-
-      *Detalhe técnico:* `MotorApp.kt` guarda `gameUiState` como
-      estado local (`conteudoInicialDeResumoDeJogo()`/
-      `conteudoInicialDeEstadoDeJogo()`, conteúdo de exemplo) e nunca
-      instancia `SessionViewModel` — os retornos de
-      `SessionGameScreen` (`onScreenAcknowledged`, `onSkipRequested`)
-      ficam vazios, e `ResultScreen` recebe `errorCount = 0`,
-      `skipCount = 0`, `pauseCount = 0` sempre fixos, em vez de vir do
-      registro real da sessão (`core/session`, já escrito e testado
-      desde a pendência "Escrever o código-fonte da ligação entre
-      leitura de peça, sessão e tela", Resolvidas). Mesma causa também
-      produz dois valores de preenchimento sem significado real no
-      mesmo arquivo — ver
-      [findings.md](<findings.md#2026-09-03-valores-de-preenchimento-sem-significado-quando-a-lista-de-exemplo-esta-vazia>).
-      A Navegação já percorre a hierarquia de verdade e já resolve, de
-      verdade, qual instância/tema/evento foi tocado, carregando essa
-      seleção em `AppScreen.Configuration.selection`
-      ([decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>))
-      — o bloqueio agora é só o passo seguinte, ainda não dado:
-      nenhum código lê essa seleção pra montar a `ContentInstance` e
-      a `SessionConfiguration` que o construtor de `SessionViewModel`
-      ([decisions/0026](<../decisions/0026-forma-de-sessionstate-tipos-de-content-e-construtor-do-viewmodel.md>))
-      exige — `SessionConfigurationScreen` continua recebendo
-      `conteudoInicialDeConfiguracoesDeEvento()`/
-      `conteudoInicialDePosicoesDeInicio()` (dado de exemplo), sem
-      relação com o evento de verdade escolhido na Navegação. Mesma
-      causa também explica a
-      inconsistência entre `onStartSessionRequested` (usa
-      `conteudoInicialDeResumoDeJogo()`) e `onResumeRequested` (usa
-      `conteudoInicialDeEstadoDeJogo()`) — igualar as duas chamadas
-      antes de existir lógica real de tentativa quebraria o teste
-      `terminar a sessao leva ao resultado, que volta pra navegacao`
-      (`MotorAppTest.kt`), que hoje só progride porque
-      `conteudoInicialDeResumoDeJogo()` já entrega a tela pronta pra
-      terminar. Achado na revisão de PR (revisor-testes,
-      revisor-visao-de-conjunto, revisor-valores-fixos).
-
 - [ ] **Escrever o teste do estado "Referência" (`SessionScreen.Reference`)
       da tela de jogo, com o conteúdo real (imagem), não o texto
       provisório de hoje.**
@@ -106,14 +61,16 @@ Convenção dos códigos citados aqui:
       está resolvido
       ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)),
       então já existe, em disco, um `ContentPackageArchive` acessível
-      de onde carregar a imagem de verdade — falta só a mesma ligação
-      de evento selecionado/`SessionViewModel` da pendência acima, sem
-      a qual a tela nunca recebe uma instância real pra mostrar. Sem
-      essa ligação, o teste de hoje só provaria a interpolação de
-      string, não o comportamento exigido por `DA-RET-05` (documento 4,
-      Projeto Arquitetônico: "mostra o marco zero, o fotograma
-      anterior, ou a última peça do evento anterior"). Achado na
-      revisão de PR (revisor-testes); investigação completa em
+      de onde carregar a imagem de verdade. A ligação de evento
+      selecionado/`SessionViewModel` que bloqueava esta pendência já
+      está resolvida (ver Resolvidas) — falta só `ReferenceContent`
+      (`SessionGameScreen.kt`) ler a imagem de verdade, em vez do texto
+      provisório. Sem essa parte, o teste de hoje só provaria a
+      interpolação de string, não o comportamento exigido por
+      `DA-RET-05` (documento 4, Projeto Arquitetônico: "mostra o marco
+      zero, o fotograma anterior, ou a última peça do evento
+      anterior"). Achado na revisão de PR (revisor-testes); investigação
+      completa em
       [analysis.md](<analysis.md#2026-09-03-fundamentacao-em-documento-dos-quatro-pontos-do-revisor-testes>).
 
 - [ ] **Ligar a tela de Consentimento de verdade à finalidade
@@ -125,11 +82,64 @@ Convenção dos códigos citados aqui:
       `ConsentScreen.kt` ainda não os recebe — continua mostrando o
       texto de exemplo de sempre.
 
-      *Detalhe técnico:* falta só a mesma ligação de evento
-      selecionado/`SessionViewModel` das pendências acima ("Ligar
-      `SessionViewModel` de verdade...", "Escrever o teste do estado
-      Referência...") — sem ela, `MotorApp()` nunca tem um
-      `ContentInstance` real em mãos pra passar pro Consentimento.
+      *Detalhe técnico:* a ligação de evento selecionado/
+      `SessionViewModel` que bloqueava esta pendência já está resolvida
+      (ver Resolvidas) — falta só passar `instance.collectionPurpose` e
+      `retentionPeriodText(instance.retentionPeriod)` pro
+      `ConsentScreen`, em vez do texto de exemplo.
+
+- [ ] **Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel`
+      real — jogar com peça física continua impossível.**
+
+      *Resumo simples:* mesmo com `SessionViewModel` sendo instanciado
+      de verdade, só os controles de tela (pular, continuar, sair,
+      pausar) funcionam de ponta a ponta hoje.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-16-leitura-de-peca-ainda-nao-chega-no-sessionviewmodel-real>).
+      Sem desenho ainda.
+
+- [ ] **Ligar os botões de exportar/compartilhar da tela de Resultado
+      aos arquivos já escritos e testados — hoje não fazem nada.**
+
+      *Resumo simples:* "Exportar CSV", "Exportar PDF" e "Compartilhar"
+      continuam sem efeito nenhum ao tocar.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-16-botoes-de-exportar-compartilhar-do-resultado-continuam-sem-ligacao>).
+
+- [ ] **Escrever o teste instrumentado de "sair"/"terminar sessão" até
+      chegar na tela de Resultado, pelo `MotorApp()` real.**
+
+      *Resumo simples:* esse trecho não dá mais pra testar com a
+      ferramenta sem aparelho já usada no resto do módulo.
+
+      *Detalhe técnico:* mesmo limite do item abaixo
+      ("Escrever os testes instrumentados de `ReportPdfRenderer.kt`..."),
+      alcançado agora por um caminho novo — achado completo em
+      [findings.md](<findings.md#2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp>).
+      Nenhum arquivo de teste instrumentado escrito ainda.
+
+- [ ] **Decidir o que acontece quando um tema "com ordem" não tem
+      nenhum evento "com ordem" dentro dele, numa sessão que atravessa
+      mais de um tema — hoje isso derruba o aplicativo.**
+
+      *Resumo simples:* o esquema de dado permite cadastrar um tema
+      marcado como "com ordem" cujos eventos são todos "avulsos" — uma
+      combinação que ninguém decidiu o que significa. Se uma sessão
+      precisar atravessar esse tema no meio do caminho (não como ponto
+      de entrada nem como último), o aplicativo trava com um erro,
+      sem aviso nenhum pra quem joga.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-16-tema-ordenado-sem-nenhum-evento-ordenado-derruba-sessionscope>).
+      Não é bug desta tarefa — `core/session/SessionScope.kt` já existia
+      assim antes (decisions/0028); só ficou alcançável agora que uma
+      sessão real atravessa mais de um tema de verdade. Decidir isso
+      exige escolha real entre alternativas (ex.: recusar esse pacote
+      de conteúdo na importação, tratar o tema como avulso nesse caso,
+      ou proteger `SessionScope.kt` com um valor de reserva) — sem ADR
+      ainda.
 
 - [ ] **Ligar o campo "Buscar" da tela de Navegação à hierarquia real —
       hoje digitar ali não filtra nada.**
@@ -841,6 +851,27 @@ Convenção dos códigos citados aqui:
       bloqueio novo e mais estreito (consumir a seleção já resolvida,
       não mais obtê-la). Testado ao vivo: `gradlew :app:testDebugUnitTest
       :core:test :app:compileReleaseKotlin`, `BUILD SUCCESSFUL`.
+- [x] **Ligar `SessionViewModel` de verdade à tela de jogo dentro de
+      `MotorApp.kt`.** Resolvido — mecanismo completo em
+      [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>)
+      e [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>);
+      não repetido aqui. Unidade do campo "Tempo de ociosidade"
+      decidida em
+      [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>).
+      Três lacunas ficaram de fora, de propósito, virando pendências
+      novas acima (leitura de peça ainda não chega no `ViewModel` real,
+      botões de exportar/compartilhar do Resultado sem ligação, teste
+      instrumentado de sair/terminar sessão); as duas pendências
+      dependentes ("Escrever o teste do estado Referência...", "Ligar a
+      tela de Consentimento...") perdem o bloqueio que citavam. Revisão
+      independente encontrou um nome de arquivo de relatório errado
+      (reaproveitava `sanitizeInstanceFileName`, que acrescenta ".zip")
+      e duas duplicações de código — corrigidos, ver
+      [findings.md](<findings.md#2026-12-16-nome-de-arquivo-do-relatorio-reaproveitava-sanitizacao-do-pacote-zip>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug`, `BUILD SUCCESSFUL` — um teste precisou ser
+      ajustado por um limite de ferramenta já conhecido (PDF sob
+      Robolectric, ver findings.md).
 
 ## Referências
 
@@ -967,5 +998,7 @@ como mudança de conteúdo real. -->
 | 0.76.0 | 15-12-2026 | Corrigida a colisão de numeração que a mescla de `develop` trouxe: a ADR desta tarefa ocupava o número `decisions/0046`, já usado por `develop` pra "armazenamento do conteúdo importado" (resolvida enquanto esta tarefa estava em andamento) — renumerada para `decisions/0047`, em todos os ponteiros deste documento. Pendência "Ligar a tela de Consentimento de verdade..." corrigida: a causa raiz não é mais "falta um `ContentInstance` real" (resolvida por `decisions/0046`, de `develop`) — é a mesma ligação de navegação/`SessionViewModel` que as pendências irmãs já esperam. | Reconciliação ao mesclar `develop` (`decisions/0046`, armazenamento do conteúdo importado) nesta worktree |
 | 0.77.0 | 15-12-2026 | Pendência "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a hierarquia..., e resolver qual instância/tema/evento real foi tocado..." resolvida — movida para Resolvidas. Três pendências dependentes ("Ligar `SessionViewModel`...", "Escrever o teste do estado Referência...", "Ligar a tela de Consentimento...") ganham ponteiro pro bloqueio novo, mais estreito (consumir a seleção já resolvida, não mais obtê-la). | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.78.0 | 16-12-2026 | Pendência nova "Ligar o campo 'Buscar' da tela de Navegação à hierarquia real" acrescentada — decisions/0048 já citava essa pendência como registrada aqui, mas nunca tinha sido criada de fato. | Achado na revisão de PR (revisor-visao-de-conjunto) |
+| 0.79.0 | 16-12-2026 | Pendência "Ligar `SessionViewModel` de verdade..." resolvida — movida para Resolvidas. Pendências "Escrever o teste do estado Referência..." e "Ligar a tela de Consentimento..." perdem o bloqueio que citavam. Três pendências novas acrescentadas: "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real", "Ligar os botões de exportar/compartilhar da tela de Resultado" e "Escrever o teste instrumentado de 'sair'/'terminar sessão'...". | Resolução de [decisions/0049-unidade-do-campo-tempo-de-ociosidade.md](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
+| 0.80.0 | 16-12-2026 | Item resolvido "Ligar `SessionViewModel` de verdade..." trimado — passa a apontar pra `architecture.md` em vez de repetir o mecanismo. Pendência nova acrescentada: "Decidir o que acontece quando um tema 'com ordem' não tem nenhum evento 'com ordem'...", achado real de pane em código já existente, revelado por esta tarefa. | Revisão independente dos arquivos desta tarefa |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

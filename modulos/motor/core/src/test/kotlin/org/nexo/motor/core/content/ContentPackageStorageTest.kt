@@ -45,6 +45,22 @@ class ContentPackageStorageTest {
         assertEquals("instancia.zip", sanitizeInstanceFileName("   "))
     }
 
+    // sanitizeFileNameBase nunca acrescenta ".zip" -- ela existe justamente pra servir quem nomeia
+    // outro tipo de arquivo a partir do mesmo nome de instância (ex.: relatório CSV/PDF, app/report)
+    // sem herdar a extensão do pacote guardado. Achado real: antes de sanitizeFileNameBase existir,
+    // MotorApp.kt reaproveitava sanitizeInstanceFileName direto pro relatório, produzindo nomes como
+    // "Instancia.zip.csv" -- ver findings.md.
+    @Test
+    fun `sanitizeFileNameBase nao acrescenta extensao nenhuma`() {
+        assertEquals("Tema_Batalha", sanitizeFileNameBase("Tema/Batalha"))
+        assertEquals("instancia", sanitizeFileNameBase("   "))
+    }
+
+    @Test
+    fun `sanitizeInstanceFileName reaproveita sanitizeFileNameBase, so acrescentando zip`() {
+        assertEquals("${sanitizeFileNameBase("Qualquer Nome")}.zip", sanitizeInstanceFileName("Qualquer Nome"))
+    }
+
     @Test
     fun `storeContentPackage guarda o pacote valido no diretorio e devolve a instancia`() {
         val zip = buildContentPackageZip(manifestValido("Instancia Valida"))

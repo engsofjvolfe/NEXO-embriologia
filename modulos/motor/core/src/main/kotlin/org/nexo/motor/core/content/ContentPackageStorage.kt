@@ -4,10 +4,14 @@ import java.io.File
 
 private val UNSAFE_FILE_NAME_CHARACTERS = Regex("[^A-Za-z0-9._-]")
 
-fun sanitizeInstanceFileName(instanceName: String): String {
-    val sanitized = instanceName.trim().replace(UNSAFE_FILE_NAME_CHARACTERS, "_")
-    return "${sanitized.ifEmpty { "instancia" }}.zip"
-}
+// Nome sem extensão, seguro pra sistema de arquivo -- reaproveitado por sanitizeInstanceFileName
+// (abaixo, acrescenta ".zip" pro pacote guardado) e por qualquer outro arquivo nomeado a partir do
+// mesmo nome de instância (ex.: app/report, nomeando CSV/PDF da sessão) -- nenhum dos dois repete
+// a mesma expressão regular/regra de "nome vazio vira instancia".
+fun sanitizeFileNameBase(name: String): String =
+    name.trim().replace(UNSAFE_FILE_NAME_CHARACTERS, "_").ifEmpty { "instancia" }
+
+fun sanitizeInstanceFileName(instanceName: String): String = "${sanitizeFileNameBase(instanceName)}.zip"
 
 // `sourceFile` pode ser qualquer arquivo escolhido pela pessoa -- diferente dos outros pontos
 // deste pacote, que já recebem um .zip conhecido de antemão, aqui o arquivo precisa ser tratado

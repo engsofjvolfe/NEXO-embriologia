@@ -16,6 +16,7 @@ import org.nexo.motor.core.connectivity.ConnectionState
 import org.nexo.motor.core.connectivity.Radio
 import org.nexo.motor.core.content.ContentEvent
 import org.nexo.motor.core.content.ContentInstance
+import org.nexo.motor.core.content.eventNamed
 import org.nexo.motor.core.report.EventConfiguration
 import org.nexo.motor.core.report.SessionConfiguration
 import org.nexo.motor.core.report.buildReportCsv
@@ -159,6 +160,21 @@ class SessionViewModel(
         pausedStateFile?.let { saveSessionState(sessionState, it) }
     }
 
+    // Nome do evento em curso, pra MotorApp.kt rotular AppScreen.Paused (decisions/0040) ao
+    // pausar -- sessionState é privado de propósito (ver decisions/0026), esta é a única leitura
+    // externa permitida, sem expor o retrato inteiro.
+    fun currentEventName(): String = sessionState.expectedEventName
+
+    // Os três números da tela de Resultado (DA-RET-14) -- cada um, um predicado de uma linha
+    // sobre o registro já acumulado, nunca um contador guardado à parte (mesmo cuidado já tomado
+    // em core/session.errorCount, EI-ERR-02: ler do registro, não duplicar o dado).
+    fun errorCount(): Int = sessionState.log.count { it is SessionEvent.AttemptRejected }
+    fun skipCount(): Int = sessionState.log.count { it is SessionEvent.PositionSkipped }
+
+    // EI-PAU-01: ociosidade e pausa manual "têm o mesmo efeito" pra quem joga -- uma contagem só,
+    // as duas juntas, nunca duas contagens separadas que a tela teria que somar por conta própria.
+    fun pauseCount(): Int = sessionState.log.count { it is SessionEvent.Paused || it is SessionEvent.WentIdle }
+
     private fun scheduleIdleTimeout() {
         idleJob?.cancel()
         idleJob = viewModelScope.launch {
@@ -296,8 +312,7 @@ class SessionViewModel(
         return start..contentEvent(eventName).frames.size
     }
 
-    private fun contentEvent(name: String): ContentEvent =
-        instance.themes.flatMap { it.events }.first { it.name == name }
+    private fun contentEvent(name: String): ContentEvent = instance.eventNamed(name)
 
     private fun SessionConfiguration.eventConfiguration(eventName: String): EventConfiguration? =
         events.firstOrNull { it.eventName == eventName }

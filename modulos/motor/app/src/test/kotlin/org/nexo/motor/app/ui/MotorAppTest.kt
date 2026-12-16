@@ -45,11 +45,26 @@ class MotorAppTest {
     // antes, nunca mais do exemplo estático. Pacote construído com o esquema real
     // (`pacote-de-conteudo.schema.json`), via ContentPackageTestFixtures.kt (compartilhado com
     // ImportPickedContentPackageTest.kt), não um atalho que só a implementação aceitaria.
+    //
+    // Dois eventos encadeados (ordered, posições 1 e 2) dentro do mesmo tema -- reproduz, com
+    // conteúdo real, o mesmo cenário de dois eventos que antes vinha do exemplo estático
+    // (ConteudoInicial.kt): "Evento 1" com quatro fotogramas (mostra a escolha "Começar em",
+    // EI-SES-02) e "Evento 2" com um só, dentro do alcance contíguo da mesma sessão (EI-NAV-03).
     @Before
     fun guardarPacoteDeConteudoDeExemplo() {
         val context = RuntimeEnvironment.getApplication()
         contentPackagesDirectory(context).deleteRecursively()
-        storeContentPackage(contentPackageZip(contentPackageManifest()), contentPackagesDirectory(context))
+        storeContentPackage(
+            contentPackageZip(
+                contentPackageManifest(
+                    events = listOf(
+                        TestEventSpec(name = "Evento 1", frameCount = 4, ordering = "ordered", position = 1),
+                        TestEventSpec(name = "Evento 2", frameCount = 1, ordering = "ordered", position = 2),
+                    ),
+                ),
+            ),
+            contentPackagesDirectory(context),
+        )
     }
 
     private fun pausedSessionFile(): File =
@@ -131,31 +146,26 @@ class MotorAppTest {
         composeTestRule.onNodeWithText("Sair").assertIsDisplayed()
     }
 
+    // Sair, até o ponto de mostrar a confirmação -- nunca clicando confirmar de verdade. Confirmar
+    // dispara a escrita real do relatório (onExitConfirmed, decisions/0023), que inclui o PDF
+    // (ReportPdfRenderer.kt) -- Robolectric não simula PdfDocument de verdade (mesmo limite já
+    // registrado em decisions/0025, nota de acompanhamento, e findings.md#2026-08-17), então
+    // clicar o botão de confirmar derruba o teste com "document is closed!" vindo de dentro do
+    // próprio android.graphics.pdf.PdfDocument. A versão anterior deste teste completava o fluxo
+    // inteiro (chegava no Resultado, voltava pra Navegação) só porque, antes desta tarefa, nenhum
+    // relatório de verdade era escrito -- agora que é, esse trecho passa a exigir aparelho ou
+    // emulador de verdade (achado em findings.md, 2026-12-16; pendência em tasks.md).
     @Test
-    fun `terminar a sessao leva ao resultado, que volta pra navegacao`() {
-        pausedSessionFile().delete()
-
-        composeTestRule.setContent { MotorApp() }
-        abrirConfiguracaoEIniciarSessao()
-
-        composeTestRule.onNodeWithText("Ver resultado").performClick()
-        composeTestRule.onNodeWithText("Voltar à navegação").assertIsDisplayed()
-
-        composeTestRule.onNodeWithText("Voltar à navegação").performClick()
-        composeTestRule.onNodeWithText("Buscar").assertIsDisplayed()
-    }
-
-    @Test
-    fun `sair da tela de jogo, confirmado, leva ao resultado`() {
+    fun `sair da tela de jogo mostra a confirmacao, sem apagar nada antes de confirmar`() {
         pausedSessionFile().delete()
 
         composeTestRule.setContent { MotorApp() }
         abrirConfiguracaoEIniciarSessao()
 
         composeTestRule.onNodeWithText("Sair").performClick()
-        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
 
-        composeTestRule.onNodeWithText("Voltar à navegação").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancelar").assertIsDisplayed()
     }
 
     @Test

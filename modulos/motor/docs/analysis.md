@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.34.0 |
+| Versão | 0.35.0 |
 | Data | 16-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
@@ -1556,6 +1556,41 @@ corrigir, nenhum corrigido só por suposição.
 - `gradlew :core:test :app:testDebugUnitTest` rodado de novo depois de todas as correções acima,
   `BUILD SUCCESSFUL`.
 
+### <a id="2026-12-16-robolectric-e-pdfdocument-ao-ligar-sessionviewmodel-de-verdade"></a>2026-12-16 — Confirmação de que o Robolectric também derruba a tela de jogo ao ligar `SessionViewModel` de verdade
+
+**Levou a:** [findings.md#2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp](<findings.md#2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp>)
+
+*Resumo simples:* depois de ligar `SessionViewModel` de verdade dentro de `MotorApp()` e rodar a
+suíte completa, um teste que antes passava (clicar "Sair", confirmar) passou a falhar. A
+investigação confirmou que a causa é o mesmo limite já conhecido do Robolectric com `PdfDocument`,
+não um erro novo introduzido por esta tarefa.
+
+*Detalhe técnico:*
+- `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug` depois da implementação revelou 1
+  falha em 147 testes: `MotorAppTest > sair da tela de jogo, confirmado, leva ao resultado, que
+  volta pra navegacao FAILED`.
+- O relatório de teste
+  (`app/build/test-results/testDebugUnitTest/TEST-org.nexo.motor.app.ui.MotorAppTest.xml`) mostra a
+  pilha completa: `java.lang.IllegalStateException: document is closed!`, lançada de dentro de
+  `android.graphics.pdf.PdfDocument.throwIfClosed`, chamada por `PdfDocument.startPage`, chamada por
+  `ReportPdfRenderer.renderReportPdf` (linha 18), chamada pelo `writeSessionReport` novo de
+  `MotorApp.kt`, chamado pelo `writeReport` passado pro `onExitConfirmed` do `SessionViewModel`
+  real, disparado pelo clique real no botão de confirmar saída.
+- Comparando essa pilha com o que já estava registrado em
+  [decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>) (nota de
+  acompanhamento) e no achado de
+  [17-08-2026](<findings.md#2026-08-17-caminho-antigo-de-reportfilewriter-nao-testavel-com-robolectric>)
+  — "nenhuma ferramenta sem aparelho simula [o desenho do PDF]" — confirma que não é um erro
+  introduzido por esta tarefa: é o mesmo limite de ferramenta, só alcançável agora porque, antes
+  dela, `SessionViewModel` nunca era instanciado dentro de `MotorApp()`, então `onExitConfirmed`
+  nunca era chamado de verdade por nenhum teste de integração.
+- Resolvido ajustando o teste (`MotorAppTest.kt`) pra parar de clicar o botão de confirmar de
+  verdade — verifica só que a caixa de confirmação aparece, com os dois botões — e registrando o
+  trecho que ficou sem cobertura (chegar no Resultado, voltar pra Navegação, pelos dois caminhos
+  que agora escrevem relatório de verdade) como pendência em `tasks.md`, mesma categoria de
+  `ReportPdfRenderer.kt`.
+- Suíte completa rodada de novo depois do ajuste: 147 testes, `BUILD SUCCESSFUL`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1599,5 +1634,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.32.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.33.0 | 15-12-2026 | Acrescentada a investigação da conversão da hierarquia guardada em entradas do acordeão de navegação. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.34.0 | 16-12-2026 | Acrescentada a investigação da revisão de PR da conversão da hierarquia em entradas de navegação — cinco achados reais, corrigidos direto. | Revisão de PR (`/revisar-pr`, quatro assistentes) |
+| 0.35.0 | 16-12-2026 | Acrescentada a investigação que confirma, com teste ao vivo, que o limite do Robolectric com `PdfDocument` (já conhecido) também bloqueia teste de integração de `MotorApp()` depois de ligar `SessionViewModel` de verdade. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

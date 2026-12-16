@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.60.0 |
-| Data | 15-12-2026 |
+| Versão | 0.61.0 |
+| Data | 16-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -1009,7 +1009,8 @@ AppScreen.Configuration  "Iniciar sessão", sem escolha de consentimento lembrad
 AppScreen.Consent        "Continuar" (com "Li e concordo" marcado) -> AppScreen.Game
 AppScreen.Game           pausar -> AppScreen.Paused
                           saída confirmada -> AppScreen.Result
-                          continuar (fim de sessão) -> AppScreen.Result
+                          continuar, hasNextEvent true -> continua em AppScreen.Game
+                          continuar, hasNextEvent false -> AppScreen.Result
 AppScreen.Result         "Voltar à navegação" -> AppScreen.Navigation
 ```
 
@@ -1023,11 +1024,13 @@ decisions/0046) — o pacote escolhido é validado e guardado de fato, com o res
 (`ImportScreenResult.Accepted`/`Rejected`) mostrado na tela, em vez do `onSelectFileRequested = {}`
 vazio de antes.
 
-O rótulo "continuar (fim de sessão)" descreve o comportamento de hoje, não uma regra fixa: o botão
-"Continuar"/"Ver resultado" sempre leva ao Resultado, porque `MotorApp()` ainda não distingue
-"terminou este evento, tem próximo" de "terminou a sessão inteira" — a mesma limitação já
-registrada abaixo (`SessionViewModel` nunca instanciado, `hasNextEvent` nunca calculado de
-verdade).
+`MotorApp()` distingue "terminou este evento, tem próximo" de "terminou a sessão inteira" lendo
+direto o campo `hasNextEvent` que `SessionScreen.EventSummary`/`SkipMessageShown` já carregam desde
+decisions/0022 (nenhuma decisão nova: o campo já existia, só não era lido por `MotorApp()` até esta
+tarefa). Havendo próximo evento, o botão "Continuar" chama `SessionViewModel.onContinueRequested()`
+(avança pro próximo evento, sem trocar de `AppScreen`); não havendo, `MotorApp()` chama
+`onExitConfirmed` — reaproveitado do caminho de saída, ver
+[Ligação com o núcleo do motor](#ligação-com-o-núcleo-do-motor) — e troca pra `AppScreen.Result`.
 
 `SessionConfigurationScreen` recebe `isTabletLayout` calculado de verdade a partir do tamanho real
 da janela — `MotorApp()` chama `currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(
@@ -1047,7 +1050,9 @@ mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada e
 (`navigationSelectionFor`, `NavigationSelection`, decisions/0048)
 e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
-Três limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
+Duas limitações explícitas seguem, nenhuma delas escondida atrás de dado de exemplo silencioso —
+uma terceira (`SessionViewModel` nunca instanciado dentro de `MotorApp()`) foi resolvida nesta
+mesma tarefa, ver abaixo:
 
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
@@ -1058,16 +1063,25 @@ Três limitações explícitas, nenhuma delas escondida atrás de dado de exempl
   parâmetros obrigatórios do construtor, decisions/0026). Achado completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
   registrado como pendência em [`tasks.md`](tasks.md).
-- **`SessionViewModel` nunca é instanciado dentro de `MotorApp()` — a interação de jogo e o
-  resultado exibido são demonstração, não a lógica real da sessão.** `AppScreen.Game` chama
-  `SessionGameScreen` com `onScreenAcknowledged`/`onSkipRequested` vazios (nenhum efeito real
-  sobre uma tentativa), e `AppScreen.Result` sempre mostra `errorCount = 0`, `skipCount = 0`,
-  `pauseCount = 0`, fixos, em vez de vir do registro real da sessão (`core/session`, já escrito e
-  testado). Detalhe da causa raiz atual: [`tasks.md`](tasks.md), pendência "Ligar `SessionViewModel`
-  de verdade...".
 - **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
   `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Detalhe em
   [`tasks.md`](tasks.md), pendência "Ligar a tela de Consentimento de verdade...".
+
+`SessionViewModel` agora é instanciado de verdade dentro de `MotorApp()` ao iniciar uma sessão nova
+(direto, ou depois do Consentimento): `app/ui/SessionConfigurationBuilder.kt` (novo) resolve o
+alcance real da sessão a partir da seleção da Navegação (EI-NAV-03, cobrindo o resto do grupo
+contíguo a partir do evento escolhido; EI-SES-08, item avulso limitado a si mesmo — ambos via
+`core/session.sessionEventNames`, já existente) e monta a `SessionConfiguration`/`EventConfiguration`
+que o construtor de `SessionViewModel` exige (decisions/0026). `SessionGameScreen` passa a receber
+o estado real (`onScreenAcknowledged`/`onSkipRequested`/`onContinueRequested` chamando o
+`ViewModel` de verdade) e `ResultScreen` as contagens reais (`errorCount()`/`skipCount()`/`pauseCount()`, três métodos novos
+em `SessionViewModel.kt`, cada um derivado do registro já acumulado, nunca um contador à parte —
+mesmo cuidado já tomado em `core/session.errorCount`). Unidade do campo "Tempo de ociosidade"
+(texto livre, nunca decidida antes): segundos, ver
+[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Duas lacunas novas,
+reveladas por esta ligação, ficam de fora de propósito — leitura de peça por NFC/Bluetooth ainda
+não chega no `ViewModel` real, e os botões de exportar/compartilhar do Resultado continuam sem
+ligação — ambas registradas em [findings.md](findings.md) e como pendência em [`tasks.md`](tasks.md).
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1294,5 +1308,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.58.0 | 14-12-2026 | Pacote `content` ganha `ContentPackageStorage.kt` (guarda, lista e substitui pacotes importados); `AppScreen.ImportContent` passa a chamar de verdade o seletor de arquivo e essa guarda. Seção "Ponto de entrada real (MotorApp)" reescrita: duas das três limitações (Navegação sem lógica real, `SessionViewModel` nunca instanciado) corrigidas para não apontar mais pra "onde guardar o conteúdo" como causa raiz; terceira limitação nova (retomar sessão pausada) aponta pra achado novo em `findings.md`. | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
 | 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
 | 0.60.0 | 15-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a primeira das quatro limitações (Navegação sem lógica real) — resolvida; `entries` passa a vir de `listStoredContentInstances`/`navigationEntriesFrom`, nunca mais de `conteudoInicialDeNavegacao()` (removida de `ConteudoInicial.kt`, debug e release); tabela de encadeamento ganha `navigationSelectionFor`/`NavigationSelection`: tocar numa entrada-folha resolve a instância/tema/evento reais antes de trocar pra `AppScreen.Configuration`. Limitações restantes (`SessionViewModel`, `AppScreen.Consent`) passam a apontar só pro nome da pendência em `tasks.md`, sem repetir a causa raiz já detalhada lá. Corrigida também a descrição do conteúdo de exemplo das cinco funções restantes de `ConteudoInicial.kt`, que ainda citava "dois temas" (característica do exemplo de Navegação removido). | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
+| 0.61.0 | 16-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `SessionViewModel` nunca instanciado — resolvida, com `SessionConfigurationBuilder.kt` descrito. Tabela de encadeamento e o parágrafo seguinte corrigidos: `MotorApp()` já distingue `hasNextEvent` (campo já decidido em decisions/0022, só não lido até agora) em vez de sempre ir ao Resultado. Seção "Ligação com o núcleo do motor" passa a citar `onContinueRequested` entre os métodos já ligados de verdade. | Resolução de [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

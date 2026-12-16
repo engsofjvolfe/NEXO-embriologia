@@ -345,6 +345,53 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `nome do evento em curso reflete a posicao real da sessao -- DA-RET-01`() {
+        val viewModel = newViewModel()
+
+        assertEquals("Evento 1", viewModel.currentEventName())
+
+        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
+        viewModel.onPieceRead("AA") // acerta posição 1 -> AttemptAccepted
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onPieceRead("BB") // acerta a última posição do Evento 1 -> AttemptAccepted
+        viewModel.onScreenAcknowledged() // evento completo, sem perda -> EventSummary
+        viewModel.onContinueRequested() // avança pro próximo evento da cadeia
+
+        assertEquals("Evento 2", viewModel.currentEventName())
+    }
+
+    @Test
+    fun `erros, pulos e pausas da tela de Resultado contam o registro inteiro, nunca um contador a parte -- EI-ERR-02, EI-PUL-05, EI-PAU-01`() {
+        val viewModel = newViewModel()
+        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
+
+        viewModel.onPieceRead("ZZ") // erro 1 -> AttemptRejected
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onPieceRead("ZZ") // erro 2 -> AttemptRejected
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onPieceRead("AA") // acerta posição 1 -> AttemptAccepted
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onSkipRequested() // pula a última posição do Evento 1 -- evento termina com perda
+        viewModel.onPauseRequested() // pausa manual
+
+        assertEquals(2, viewModel.errorCount())
+        assertEquals(1, viewModel.skipCount())
+        assertEquals(1, viewModel.pauseCount(), "pausa manual conta pra pauseCount")
+    }
+
+    @Test
+    fun `ociosidade tambem conta pra pauseCount, somada com pausa manual -- EI-PAU-01`() = runTest(dispatcher) {
+        val idleThresholdMillis = 5_000L
+        val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis))
+        viewModel.onScreenAcknowledged()
+
+        dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, viewModel.pauseCount(), "ociosidade tem o mesmo efeito de pausa -- Documento de Conceito, seção 12")
+    }
+
+    @Test
     fun `pausa manual cancela o relogio de ociosidade -- decisions0024, ponto 4`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
         val idleThresholdMillis = 5_000L

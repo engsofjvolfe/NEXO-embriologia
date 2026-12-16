@@ -172,6 +172,9 @@
   importadas (acordeão com expandir/recolher real), em vez do dado de
   exemplo fixo de antes — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Toque numa entrada-folha da Navegação do motor agora resolve a
+  instância/tema/evento reais escolhidos, em vez de só trocar de tela
+  — ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

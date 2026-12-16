@@ -63,12 +63,17 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
  * pra teste visual); em build de produção, vem de `src/release/ConteudoInicial.kt` (sempre vazio,
  * porque essas telas ainda não têm nenhum jeito real de carregar conteúdo importado) --
  * decisions/0042. A lista de Navegação é a exceção: lê `listStoredContentInstances` de verdade
- * (decisions/0046, decisions/0048), nunca essas funções de exemplo.
+ * (decisions/0046, decisions/0048), nunca essas funções de exemplo; tocar num evento real resolve
+ * a seleção de verdade (decisions/0049), ainda não consumida pela Configuração.
  */
 private sealed interface AppScreen {
     data class Paused(val eventName: String) : AppScreen
     data object Navigation : AppScreen
-    data object Configuration : AppScreen
+
+    // `selection` é a instância/tema/evento reais escolhidos na Navegação (decisions/0049) --
+    // ainda não consumida por SessionConfigurationScreen (continua recebendo dado de exemplo),
+    // porque isso é a pendência seguinte, "Ligar SessionViewModel de verdade..." (tasks.md).
+    data class Configuration(val selection: NavigationSelection) : AppScreen
     data object Consent : AppScreen
     data object ImportContent : AppScreen
     data object Game : AppScreen
@@ -122,39 +127,44 @@ fun MotorApp() {
                 current = AppScreen.Navigation
             },
         )
-        AppScreen.Navigation -> NavigationScreen(
-            searchText = "",
-            onSearchTextChanged = {},
-            entries = navigationEntriesFrom(
-                listStoredContentInstances(contentPackagesDirectory(context)),
-                collapsedNavigationEntryIds,
-            ),
-            onEntryClicked = { entry ->
-                // decisions/0048: tocar numa entrada expansível (instância ou tema) alterna
-                // expandir/recolher; tocar numa folha (evento) segue pra Configuração, mesmo
-                // comportamento de antes -- qual evento foi tocado ainda não é repassado adiante,
-                // pendência própria ("ligar SessionViewModel de verdade").
-                if (entry.expandable) {
-                    collapsedNavigationEntryIds = if (entry.expanded) {
-                        collapsedNavigationEntryIds + entry.id
+        AppScreen.Navigation -> {
+            // Lido uma vez por composição, nunca duas (uma pra montar as entradas, outra pra
+            // resolver o toque) -- decisions/0046: custo de reler desprezível, nunca duas
+            // representações do mesmo pacote podendo divergir entre si.
+            val storedInstances = listStoredContentInstances(contentPackagesDirectory(context))
+            NavigationScreen(
+                searchText = "",
+                onSearchTextChanged = {},
+                entries = navigationEntriesFrom(storedInstances, collapsedNavigationEntryIds),
+                onEntryClicked = { entry ->
+                    // decisions/0048: tocar numa entrada expansível (instância ou tema) alterna
+                    // expandir/recolher. decisions/0049: tocar numa folha (evento) resolve a
+                    // instância/tema/evento reais e segue pra Configuração já com essa seleção.
+                    if (entry.expandable) {
+                        collapsedNavigationEntryIds = if (entry.expanded) {
+                            collapsedNavigationEntryIds + entry.id
+                        } else {
+                            collapsedNavigationEntryIds - entry.id
+                        }
                     } else {
-                        collapsedNavigationEntryIds - entry.id
+                        val selection = navigationSelectionFor(storedInstances, entry.id)
+                        if (selection != null) {
+                            current = AppScreen.Configuration(selection)
+                        }
                     }
-                } else {
-                    current = AppScreen.Configuration
-                }
-            },
-            onImportContentRequested = {
-                importResult = null
-                current = AppScreen.ImportContent
-            },
-        )
+                },
+                onImportContentRequested = {
+                    importResult = null
+                    current = AppScreen.ImportContent
+                },
+            )
+        }
         AppScreen.ImportContent -> ImportContentScreen(
             result = importResult,
             onSelectFileRequested = { importDocumentLauncher.launch(arrayOf("application/zip")) },
             onBackRequested = { current = AppScreen.Navigation },
         )
-        AppScreen.Configuration -> SessionConfigurationScreen(
+        is AppScreen.Configuration -> SessionConfigurationScreen(
             isTabletLayout = currentWindowAdaptiveInfo().windowSizeClass
                 .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
             startingPositionOptions = conteudoInicialDePosicoesDeInicio(),

@@ -59,33 +59,29 @@ class SessionViewModelTest {
         }
 
     private fun sampleContent(): ContentInstance {
-        val evento1 = ContentEvent(
+        val evento1 = domainEvent(
             name = "Evento 1",
             ordering = Ordering.Ordered(1),
             zeroMarkImage = "zero-1.png",
-            hintEnabled = false,
-            hintContent = null,
             frames = listOf(
                 Frame(tagId = "AA", image = "frame-1a.png", confirmationText = "confirma 1a", summaryFragment = "fragmento 1a"),
                 Frame(tagId = "BB", image = "frame-1b.png", confirmationText = "confirma 1b", summaryFragment = "fragmento 1b"),
             ),
         )
-        val evento2 = ContentEvent(
+        val evento2 = domainEvent(
             name = "Evento 2",
             ordering = Ordering.Ordered(2),
             zeroMarkImage = "zero-2.png",
-            hintEnabled = false,
-            hintContent = null,
             frames = listOf(
                 Frame(tagId = "CC", image = "frame-2a.png", confirmationText = "confirma 2a", summaryFragment = "fragmento 2a"),
             ),
         )
-        val tema = ContentTheme(name = "Tema", ordering = Ordering.Ordered(1), events = listOf(evento1, evento2))
-        return ContentInstance(
+        val tema = domainTheme(name = "Tema", ordering = Ordering.Ordered(1), events = listOf(evento1, evento2))
+        return domainInstance(
             name = "Instância de teste",
+            themes = listOf(tema),
             retentionPeriod = "P1Y",
             collectionPurpose = "Acompanhar o progresso e gerar o relatório individual",
-            themes = listOf(tema),
         )
     }
 

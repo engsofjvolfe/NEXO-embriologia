@@ -1,6 +1,8 @@
 package org.nexo.motor.app.ui
 
+import org.nexo.motor.core.content.ContentEvent
 import org.nexo.motor.core.content.ContentInstance
+import org.nexo.motor.core.content.ContentTheme
 
 /**
  * Converte as instâncias já guardadas (`core/content`) na lista achatada que o acordeão de
@@ -31,6 +33,12 @@ private const val EVENT_DEPTH = 2
 private fun expandedEntry(id: String, name: String, depth: Int, collapsedEntryIds: Set<String>) =
     NavigationEntry(id = id, label = name, depth = depth, expandable = true, expanded = id !in collapsedEntryIds)
 
+// Único lugar que monta o id de uma entrada-folha (evento) -- usado tanto por
+// `navigationEntriesFrom` (pra rotular a entrada) quanto por `navigationSelectionFor` (pra achar
+// de volta qual evento um id corresponde), nunca duplicado entre os dois.
+private fun eventEntryId(instanceName: String, themeName: String, eventName: String) =
+    "$instanceName$ID_SEPARATOR$themeName$ID_SEPARATOR$eventName"
+
 internal fun navigationEntriesFrom(instances: List<ContentInstance>, collapsedEntryIds: Set<String>): List<NavigationEntry> =
     instances.sortedBy { it.name }.flatMap { instance ->
         val instanceEntry = expandedEntry(instance.name, instance.name, INSTANCE_DEPTH, collapsedEntryIds)
@@ -43,7 +51,7 @@ internal fun navigationEntriesFrom(instances: List<ContentInstance>, collapsedEn
 
             listOf(themeEntry) + theme.events.sortedBy { it.name }.map { event ->
                 NavigationEntry(
-                    id = "$themeId$ID_SEPARATOR${event.name}",
+                    id = eventEntryId(instance.name, theme.name, event.name),
                     label = event.name,
                     depth = EVENT_DEPTH,
                     expandable = false,
@@ -52,3 +60,35 @@ internal fun navigationEntriesFrom(instances: List<ContentInstance>, collapsedEn
             }
         }
     }
+
+/**
+ * Instância/tema/evento reais correspondentes a uma entrada-folha tocada na Navegação -- o dado
+ * que a pendência "Ligar SessionViewModel de verdade..." (`tasks.md`) precisa pra montar uma
+ * sessão real, sem nenhum código ainda lendo antes desta função existir.
+ */
+data class NavigationSelection(
+    val instance: ContentInstance,
+    val theme: ContentTheme,
+    val event: ContentEvent,
+)
+
+/**
+ * Resolve o id de uma entrada-folha de volta pra instância/tema/evento reais -- nunca decompõe o
+ * texto do id (mesmo risco de nome livre contendo o separador já registrado em
+ * `navigationEntriesFrom`); em vez disso, percorre a hierarquia e compara o id que cada evento
+ * geraria com o id procurado, usando a mesma função (`eventEntryId`) que gerou os ids originais.
+ * `null` se nenhum evento corresponder (id de instância/tema, ou id de um pacote que já não existe
+ * mais em disco).
+ */
+internal fun navigationSelectionFor(instances: List<ContentInstance>, entryId: String): NavigationSelection? {
+    for (instance in instances) {
+        for (theme in instance.themes) {
+            for (event in theme.events) {
+                if (eventEntryId(instance.name, theme.name, event.name) == entryId) {
+                    return NavigationSelection(instance, theme, event)
+                }
+            }
+        }
+    }
+    return null
+}

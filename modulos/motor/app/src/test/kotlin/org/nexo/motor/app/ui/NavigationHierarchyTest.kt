@@ -3,6 +3,7 @@ package org.nexo.motor.app.ui
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.nexo.motor.core.content.ContentEvent
 import org.nexo.motor.core.content.ContentInstance
@@ -10,13 +11,14 @@ import org.nexo.motor.core.content.ContentTheme
 import org.nexo.motor.core.hierarchy.Ordering
 
 /**
- * Prova `navigationEntriesFrom` (DA-NAV-01, decisions/0030, decisions/0034) -- nenhum tipo usado
- * aqui depende de classe do Android, mesma ferramenta de `SessionViewModelTest.kt`: `kotlin-test`,
- * sem Robolectric. Nenhuma asserção fixa o formato interno de `id` (separador, prefixo) -- só a
- * função sabe disso; os testes de "recolher" descobrem o id de verdade chamando a função uma vez
- * sem nada recolhido e reaproveitando o id que ela mesma devolveu, nunca adivinhando o formato.
- * Nomes de instância/tema/evento sempre genéricos ("Instância A", "Tema A", "Evento 1") -- mesmo
- * padrão de `ConteudoInicial.kt` (decisions/0042): o motor nunca conhece nenhum assunto específico
+ * Prova `navigationEntriesFrom` e `navigationSelectionFor` (DA-NAV-01, decisions/0030,
+ * decisions/0034, decisions/0049) -- nenhum tipo usado aqui depende de classe do Android, mesma
+ * ferramenta de `SessionViewModelTest.kt`: `kotlin-test`, sem Robolectric. Nenhuma asserção fixa o
+ * formato interno de `id` (separador, prefixo) -- só a função sabe disso; os testes de "recolher" e
+ * de "resolver seleção" descobrem o id de verdade chamando `navigationEntriesFrom` uma vez e
+ * reaproveitando o id que ela mesma devolveu, nunca adivinhando o formato. Nomes de
+ * instância/tema/evento sempre genéricos ("Instância A", "Tema A", "Evento 1") -- mesmo padrão de
+ * `ConteudoInicial.kt` (decisions/0042): o motor nunca conhece nenhum assunto específico
  * (RNF-MOD-01), nem dentro do próprio código de teste.
  */
 class NavigationHierarchyTest {
@@ -28,13 +30,13 @@ class NavigationHierarchyTest {
     // (DA-NAV-01, sempre alfabética) -- por isso o teste de ordenação usa posições deliberadamente
     // contrárias à ordem alfabética, pra provar que uma não influencia a outra.
     private fun event(name: String, position: Int = 1) =
-        ContentEvent(name = name, ordering = Ordering.Ordered(position), zeroMarkImage = "z.png", hintEnabled = false, hintContent = null, frames = emptyList())
+        domainEvent(name = name, ordering = Ordering.Ordered(position), zeroMarkImage = "z.png")
 
     private fun theme(name: String, position: Int = 1, events: List<ContentEvent>) =
-        ContentTheme(name = name, ordering = Ordering.Ordered(position), events = events)
+        domainTheme(name = name, ordering = Ordering.Ordered(position), events = events)
 
     private fun instance(name: String, themes: List<ContentTheme>) =
-        ContentInstance(name = name, retentionPeriod = "P1Y", collectionPurpose = "teste", themes = themes)
+        domainInstance(name = name, themes = themes, retentionPeriod = "P1Y", collectionPurpose = "teste")
 
     @Test
     fun `lista vazia de instancias produz lista vazia`() {
@@ -156,5 +158,57 @@ class NavigationHierarchyTest {
         // estável entre chamadas com a mesma entrada -- necessário pra servir de `key` numa
         // LazyColumn (decisions/0034) sem perder identidade a cada recomposição.
         assertTrue(primeiraChamada.map { it.id } == segundaChamada.map { it.id })
+    }
+
+    @Test
+    fun `navigationSelectionFor resolve o id de um evento de volta pra instancia, tema e evento reais`() {
+        val evento1 = event("Evento 1")
+        val nexo = instance("Instância A", listOf(theme("Tema A", events = listOf(evento1))))
+        val eventoId = navigationEntriesFrom(listOf(nexo), collapsedEntryIds = emptySet()).last().id
+
+        val selecao = navigationSelectionFor(listOf(nexo), eventoId)
+
+        assertEquals(nexo, selecao?.instance)
+        assertEquals(nexo.themes.single(), selecao?.theme)
+        assertEquals(evento1, selecao?.event)
+    }
+
+    @Test
+    fun `navigationSelectionFor devolve null pra id de instancia ou de tema, nunca resolve um nivel errado`() {
+        val nexo = instance("Instância A", listOf(theme("Tema A", events = listOf(event("Evento 1")))))
+        val entradas = navigationEntriesFrom(listOf(nexo), collapsedEntryIds = emptySet())
+        val instanciaId = entradas.first { it.depth == 0 }.id
+        val temaId = entradas.first { it.depth == 1 }.id
+
+        assertNull(navigationSelectionFor(listOf(nexo), instanciaId))
+        assertNull(navigationSelectionFor(listOf(nexo), temaId))
+    }
+
+    @Test
+    fun `navigationSelectionFor devolve null pra um id que nao corresponde a nenhum evento guardado`() {
+        val nexo = instance("Instância A", listOf(theme("Tema A", events = listOf(event("Evento 1")))))
+
+        assertNull(navigationSelectionFor(listOf(nexo), "id-que-nunca-existiu"))
+        assertNull(navigationSelectionFor(emptyList(), "qualquer-id"))
+    }
+
+    @Test
+    fun `navigationSelectionFor nao confunde eventos de temas homonimos em instancias diferentes`() {
+        val evento1 = event("Evento 1")
+        val evento2 = event("Evento 1")
+        val instanciaA = instance("Instância A", listOf(theme("Tema A", events = listOf(evento1))))
+        val instanciaB = instance("Instância B", listOf(theme("Tema A", events = listOf(evento2))))
+        val instancias = listOf(instanciaA, instanciaB)
+        val entradas = navigationEntriesFrom(instancias, collapsedEntryIds = emptySet())
+        val idDoEventoDeA = entradas.first { it.depth == 2 && it.id.startsWith("Instância A") }.id
+        val idDoEventoDeB = entradas.first { it.depth == 2 && it.id.startsWith("Instância B") }.id
+
+        val selecaoA = navigationSelectionFor(instancias, idDoEventoDeA)
+        val selecaoB = navigationSelectionFor(instancias, idDoEventoDeB)
+
+        assertEquals(instanciaA, selecaoA?.instance)
+        assertTrue(selecaoA?.event === evento1)
+        assertEquals(instanciaB, selecaoB?.instance)
+        assertTrue(selecaoB?.event === evento2)
     }
 }

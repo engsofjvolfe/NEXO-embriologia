@@ -21,8 +21,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -45,50 +43,13 @@ class MotorAppTest {
     // que clicam direto em "Evento 1" (todos herdados de quando a lista vinha de
     // `ConteudoInicial.kt`, dado de exemplo fixo) precisam de um pacote de conteúdo real guardado
     // antes, nunca mais do exemplo estático. Pacote construído com o esquema real
-    // (`pacote-de-conteudo.schema.json`), não um atalho que só a implementação aceitaria.
+    // (`pacote-de-conteudo.schema.json`), via ContentPackageTestFixtures.kt (compartilhado com
+    // ImportPickedContentPackageTest.kt), não um atalho que só a implementação aceitaria.
     @Before
     fun guardarPacoteDeConteudoDeExemplo() {
         val context = RuntimeEnvironment.getApplication()
         contentPackagesDirectory(context).deleteRecursively()
-        storeContentPackage(buildSampleContentPackageZip(), contentPackagesDirectory(context))
-    }
-
-    private fun buildSampleContentPackageZip(): File {
-        val manifest = """
-            {
-              "schema_version": "3.0.0",
-              "instance": {
-                "name": "Instância de teste",
-                "retention_period": "P1Y",
-                "collection_purpose": "teste",
-                "themes": [
-                  {
-                    "name": "Tema de teste",
-                    "ordering": "standalone",
-                    "events": [
-                      {
-                        "name": "Evento 1",
-                        "ordering": "standalone",
-                        "zero_mark": { "image": "zero.png" },
-                        "hint_enabled": false,
-                        "frames": [
-                          { "tag_id": "AA", "image": "frame.png", "summary_fragment": "fragmento" }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-        """.trimIndent()
-        val file = File.createTempFile("content-package-test", ".zip")
-        file.deleteOnExit()
-        ZipOutputStream(file.outputStream()).use { zip ->
-            zip.putNextEntry(ZipEntry("content.json"))
-            zip.write(manifest.toByteArray())
-            zip.closeEntry()
-        }
-        return file
+        storeContentPackage(contentPackageZip(contentPackageManifest()), contentPackagesDirectory(context))
     }
 
     private fun pausedSessionFile(): File =

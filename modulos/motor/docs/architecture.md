@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.60.0 |
-| Data | 15-12-2026 |
+| Versão | 0.61.0 |
+| Data | 16-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -997,7 +997,10 @@ Encadeamento das telas já escritas, conferido contra o protótipo navegável j�
 ```
 AppScreen.Paused         "Retomar" -> AppScreen.Game
                           "Sair da sessão" -> deleteSessionState (core/session) -> AppScreen.Navigation
-AppScreen.Navigation     escolher um item -> AppScreen.Configuration
+AppScreen.Navigation     tocar numa entrada expansível (instância/tema) -> expande/recolhe, continua
+                          em AppScreen.Navigation
+                          tocar numa entrada-folha (evento) -> AppScreen.Configuration, com a
+                          seleção real (decisions/0049)
                           "Importar conteúdo" -> AppScreen.ImportContent
 AppScreen.ImportContent  "Voltar" -> AppScreen.Navigation
 AppScreen.Configuration  "Iniciar sessão", sem escolha de consentimento lembrada -> AppScreen.Consent
@@ -1040,9 +1043,9 @@ lista achatada do acordeão por `navigationEntriesFrom` (`app/ui/NavigationHiera
 [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>)) — nunca
 mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada expansível
 (instância ou tema) alterna expandir/recolher (`collapsedNavigationEntryIds`, estado local de
-`MotorApp()`); tocar numa folha (evento) segue pra `AppScreen.Configuration`, mesmo comportamento
-de antes — qual evento exatamente foi tocado ainda não é repassado adiante, ver a segunda
-limitação abaixo.
+`MotorApp()`); tocar numa folha (evento) resolve a instância/tema/evento reais
+(`navigationSelectionFor`, `NavigationSelection`, [decisions/0049](<../decisions/0049-resolucao-da-selecao-real-de-evento-na-navegacao.md>))
+e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
 Três limitações explícitas, nenhuma delas escondida atrás de dado de exemplo silencioso:
 
@@ -1060,15 +1063,11 @@ Três limitações explícitas, nenhuma delas escondida atrás de dado de exempl
   `SessionGameScreen` com `onScreenAcknowledged`/`onSkipRequested` vazios (nenhum efeito real
   sobre uma tentativa), e `AppScreen.Result` sempre mostra `errorCount = 0`, `skipCount = 0`,
   `pauseCount = 0`, fixos, em vez de vir do registro real da sessão (`core/session`, já escrito e
-  testado). A causa raiz já não é a ausência de navegação real sobre a hierarquia (resolvida acima,
-  decisions/0048) — é que tocar num evento, hoje, só troca de tela; não guarda qual instância/tema/
-  evento foi escolhido em nenhum lugar que `AppScreen.Configuration` possa ler. Registrado como
-  pendência em [`tasks.md`](tasks.md).
+  testado). Detalhe da causa raiz atual: [`tasks.md`](tasks.md), pendência "Ligar `SessionViewModel`
+  de verdade...".
 - **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
-  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Mesma causa raiz da
-  limitação acima — sem o evento escolhido na Navegação chegar até `MotorApp()` como um
-  `ContentInstance` de verdade, não existe de onde extrair esses dois campos. Registrado como
-  pendência em [`tasks.md`](tasks.md).
+  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Detalhe em
+  [`tasks.md`](tasks.md), pendência "Ligar a tela de Consentimento de verdade...".
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1295,5 +1294,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.58.0 | 14-12-2026 | Pacote `content` ganha `ContentPackageStorage.kt` (guarda, lista e substitui pacotes importados); `AppScreen.ImportContent` passa a chamar de verdade o seletor de arquivo e essa guarda. Seção "Ponto de entrada real (MotorApp)" reescrita: duas das três limitações (Navegação sem lógica real, `SessionViewModel` nunca instanciado) corrigidas para não apontar mais pra "onde guardar o conteúdo" como causa raiz; terceira limitação nova (retomar sessão pausada) aponta pra achado novo em `findings.md`. | Resolução de [decisions/0046-armazenamento-do-conteudo-importado.md](<../decisions/0046-armazenamento-do-conteudo-importado.md>) |
 | 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
 | 0.60.0 | 15-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a primeira das quatro limitações (Navegação sem lógica real) — resolvida; `entries` passa a vir de `listStoredContentInstances`/`navigationEntriesFrom`, nunca mais de `conteudoInicialDeNavegacao()` (removida de `ConteudoInicial.kt`, debug e release). Causa raiz das duas limitações restantes que dependiam dela (`SessionViewModel`, `AppScreen.Consent`) corrigida: não é mais "Navegação sem lógica real", é "evento tocado não é repassado adiante". Corrigida também a descrição do conteúdo de exemplo das cinco funções restantes de `ConteudoInicial.kt`, que ainda citava "dois temas" (característica do exemplo de Navegação removido). | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
+| 0.61.0 | 16-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha `navigationSelectionFor`/`NavigationSelection` na tabela de encadeamento e no texto de ligação: tocar numa entrada-folha agora resolve a instância/tema/evento reais antes de trocar pra `AppScreen.Configuration`. Limitações restantes (`SessionViewModel`, `AppScreen.Consent`) passam a apontar só pro nome da pendência em `tasks.md`, sem repetir a causa raiz já detalhada lá. | Resolução de [decisions/0049](<../decisions/0049-resolucao-da-selecao-real-de-evento-na-navegacao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

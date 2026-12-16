@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.27.0 |
-| Data | 03-09-2026 |
+| Versão | 0.28.0 |
+| Data | 16-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -84,6 +84,11 @@
 | [0042](0042-conteudo-de-teste-visual-isolado-por-tipo-de-build.md) | Conteúdo de teste visual isolado por tipo de build |
 | [0043](0043-mecanismo-de-classificacao-de-tamanho-de-janela.md) | Mecanismo de classificação de tamanho de janela (isTabletLayout) |
 | [0044](0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md) | Detecção de NFC/Bluetooth desligado no aparelho, pra tela de jogo |
+| [0045](0045-gatilho-de-consentimento-e-importar-conteudo.md) | Gatilho de Consentimento e de Importar conteúdo no encadeamento do motor |
+| [0046](0046-armazenamento-do-conteudo-importado.md) | Armazenamento do conteúdo importado |
+| [0047](0047-consentimento-informa-finalidade-e-prazo-real.md) | Consentimento informa finalidade e prazo real de retenção (EI-REG-09) |
+| [0048](0048-conversao-da-hierarquia-em-entradas-de-navegacao.md) | Conversão da hierarquia guardada em entradas do acordeão de navegação |
+| [0049](0049-resolucao-da-selecao-real-de-evento-na-navegacao.md) | Resolução da seleção real de evento ao tocar numa entrada-folha da Navegação |
 
 ## Controle de versão
 
@@ -125,5 +130,6 @@ pelo ADR-NNNN). -->
 | 0.25.0 | 03-09-2026 | ADRs 0037 a 0043 acrescentadas ao índice, retroativamente — já existiam como arquivo desde a tarefa que as criou (escrita das 17 telas), mas nunca tinham entrado nesta lista. | Achado na revisão final de PR (revisor-referencias-cruzadas) |
 | 0.26.0 | 03-09-2026 | ADR 0044 acrescentada ao índice. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.27.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.28.0 | 16-12-2026 | ADRs 0045, 0046, 0047 e 0048 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0049 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0049 |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

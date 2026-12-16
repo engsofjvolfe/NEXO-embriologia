@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.78.0 |
+| Versão | 0.79.0 |
 | Data | 16-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -71,16 +71,19 @@ Convenção dos códigos citados aqui:
       mesmo arquivo — ver
       [findings.md](<findings.md#2026-09-03-valores-de-preenchimento-sem-significado-quando-a-lista-de-exemplo-esta-vazia>).
       A Navegação já percorre a hierarquia de verdade
-      ([decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>)) —
-      o bloqueio agora é mais estreito: tocar num evento, em
-      `MotorApp.kt`, só troca de tela (`current = AppScreen.Configuration`),
-      sem guardar em nenhum lugar qual instância/tema/evento foi
-      escolhido. O construtor de `SessionViewModel`
+      ([decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>))
+      e já resolve, de verdade, qual instância/tema/evento foi tocado,
+      carregando essa seleção em `AppScreen.Configuration.selection`
+      ([decisions/0049](<../decisions/0049-resolucao-da-selecao-real-de-evento-na-navegacao.md>))
+      — o bloqueio agora é só o passo seguinte, ainda não dado:
+      nenhum código lê essa seleção pra montar a `ContentInstance` e
+      a `SessionConfiguration` que o construtor de `SessionViewModel`
       ([decisions/0026](<../decisions/0026-forma-de-sessionstate-tipos-de-content-e-construtor-do-viewmodel.md>))
-      exige um `ContentInstance` real — falta só repassar o que
-      `navigationEntriesFrom` já identifica (qual `ContentInstance`,
-      `ContentTheme` e `ContentEvent` correspondem à entrada tocada)
-      como estado novo de `MotorApp()`. Mesma causa também explica a
+      exige — `SessionConfigurationScreen` continua recebendo
+      `conteudoInicialDeConfiguracoesDeEvento()`/
+      `conteudoInicialDePosicoesDeInicio()` (dado de exemplo), sem
+      relação com o evento de verdade escolhido na Navegação. Mesma
+      causa também explica a
       inconsistência entre `onStartSessionRequested` (usa
       `conteudoInicialDeResumoDeJogo()`) e `onResumeRequested` (usa
       `conteudoInicialDeEstadoDeJogo()`) — igualar as duas chamadas
@@ -836,6 +839,17 @@ Convenção dos códigos citados aqui:
       estreito (evento tocado ainda não repassado adiante). Testado ao
       vivo: `gradlew :app:testDebugUnitTest :core:test
       :app:compileReleaseKotlin`, `BUILD SUCCESSFUL`.
+- [x] **Resolver a seleção real de instância/tema/evento ao tocar numa
+      entrada-folha da Navegação, e repassá-la pra Configuração.**
+      Resolvido — ver
+      [decisions/0049](<../decisions/0049-resolucao-da-selecao-real-de-evento-na-navegacao.md>).
+      `AppScreen.Configuration` passa a carregar `NavigationSelection`;
+      `onEntryClicked` resolve a seleção real via
+      `navigationSelectionFor` antes de trocar de tela. Pendência
+      "Ligar `SessionViewModel` de verdade..." ganha ponteiro pro
+      bloqueio novo, mais estreito (consumir a seleção, não mais
+      obtê-la). Testado ao vivo: `gradlew :core:test
+      :app:testDebugUnitTest`, `BUILD SUCCESSFUL`.
 
 ## Referências
 
@@ -962,5 +976,6 @@ como mudança de conteúdo real. -->
 | 0.76.0 | 15-12-2026 | Corrigida a colisão de numeração que a mescla de `develop` trouxe: a ADR desta tarefa ocupava o número `decisions/0046`, já usado por `develop` pra "armazenamento do conteúdo importado" (resolvida enquanto esta tarefa estava em andamento) — renumerada para `decisions/0047`, em todos os ponteiros deste documento. Pendência "Ligar a tela de Consentimento de verdade..." corrigida: a causa raiz não é mais "falta um `ContentInstance` real" (resolvida por `decisions/0046`, de `develop`) — é a mesma ligação de navegação/`SessionViewModel` que as pendências irmãs já esperam. | Reconciliação ao mesclar `develop` (`decisions/0046`, armazenamento do conteúdo importado) nesta worktree |
 | 0.77.0 | 15-12-2026 | Pendência "Fazer a lista de `AppScreen.Navigation` percorrer de verdade a hierarquia..." resolvida — movida para Resolvidas. Três pendências dependentes ("Ligar `SessionViewModel`...", "Escrever o teste do estado Referência...", "Ligar a tela de Consentimento...") ganham ponteiro pro bloqueio novo, mais estreito. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.78.0 | 16-12-2026 | Pendência nova "Ligar o campo 'Buscar' da tela de Navegação à hierarquia real" acrescentada — decisions/0048 já citava essa pendência como registrada aqui, mas nunca tinha sido criada de fato. | Achado na revisão de PR (revisor-visao-de-conjunto) |
+| 0.79.0 | 16-12-2026 | Pendência nova "Resolver a seleção real de instância/tema/evento ao tocar numa entrada-folha da Navegação..." acrescentada já resolvida, movida direto para Resolvidas. Pendência "Ligar `SessionViewModel` de verdade..." ganha ponteiro pro bloqueio novo, mais estreito (consumir a seleção já disponível, não mais obtê-la). | Resolução de [decisions/0049](<../decisions/0049-resolucao-da-selecao-real-de-evento-na-navegacao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
+import org.nexo.motor.core.content.listStoredContentInstances
 import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.session.deleteSessionState
 import org.nexo.motor.core.session.loadSessionState
@@ -92,6 +93,9 @@ fun MotorApp() {
     }
     var gameUiState by remember { mutableStateOf(conteudoInicialDeResumoDeJogo()) }
     val configs = conteudoInicialDeConfiguracoesDeEvento()
+    // decisions/0048: nenhum id recolhido por padrão -- toda instância/tema nasce expandido;
+    // alternar um toque num item expansível soma ou tira o id dele deste conjunto.
+    var collapsedNavigationEntryIds by remember { mutableStateOf(emptySet<String>()) }
     // Campo "Tempo de ociosidade" (EI-NAV-05) começa vazio -- EI-CFG-01 diz que esse número é
     // sempre escolhido por quem configura a sessão, nunca pelo motor.
     var idleThresholdText by remember { mutableStateOf("") }
@@ -119,8 +123,25 @@ fun MotorApp() {
         AppScreen.Navigation -> NavigationScreen(
             searchText = "",
             onSearchTextChanged = {},
-            entries = conteudoInicialDeNavegacao(),
-            onEntryClicked = { current = AppScreen.Configuration },
+            entries = navigationEntriesFrom(
+                listStoredContentInstances(contentPackagesDirectory(context)),
+                collapsedNavigationEntryIds,
+            ),
+            onEntryClicked = { entry ->
+                // decisions/0048: tocar numa entrada expansível (instância ou tema) alterna
+                // expandir/recolher; tocar numa folha (evento) segue pra Configuração, mesmo
+                // comportamento de antes -- qual evento foi tocado ainda não é repassado adiante,
+                // pendência própria ("ligar SessionViewModel de verdade").
+                if (entry.expandable) {
+                    collapsedNavigationEntryIds = if (entry.expanded) {
+                        collapsedNavigationEntryIds + entry.id
+                    } else {
+                        collapsedNavigationEntryIds - entry.id
+                    }
+                } else {
+                    current = AppScreen.Configuration
+                }
+            },
             onImportContentRequested = {
                 importResult = null
                 current = AppScreen.ImportContent

@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.32.0 |
-| Data | 04-09-2026 |
+| Versão | 0.33.0 |
+| Data | 15-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1467,6 +1467,54 @@ direto o conteúdo do aplicativo, sem nada estranho no meio.
 - Emulador encerrado ao final (`adb emu kill`), sem deixar processo de
   fundo pendente.
 
+### <a id="2026-12-15-conversao-da-hierarquia-em-entradas-de-navegacao"></a>2026-12-15 — Conversão da hierarquia guardada em entradas do acordeão de navegação
+
+**Levou a:** [decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>)
+
+*Resumo simples:* pendência já registrada em `tasks.md` ("Fazer a lista de `AppScreen.Navigation`
+percorrer de verdade a hierarquia das instâncias já guardadas"). Checado, antes de escrever
+qualquer código, que o requisito (EI-NAV-02, percorrer instância → tema → evento) já está
+inteiramente fechado pela cascata e pelas ADRs de navegação (decisions/0030, decisions/0034) — o
+que faltava não era requisito novo, era a peça de implementação que as duas ADRs já previam deixar
+pra depois ("a estrutura de dado que alimenta... fica pra implementação", decisions/0034,
+Consequências).
+
+*Detalhe técnico:*
+- Lido `architecture.md` (seção "Ponto de entrada real (MotorApp)") por completo: a primeira das
+  quatro limitações explícitas já registradas ali descreve exatamente esta lacuna — `entries`
+  vindo sempre de `conteudoInicialDeNavegacao()` (dado de exemplo fixo), nunca de
+  `listStoredContentInstances` (decisions/0046, já escrita e testada); `onEntryClicked` ignorando
+  qual entrada foi tocada.
+- Lido o código real envolvido, nesta ordem, antes de escrever qualquer linha nova:
+  `NavigationScreen.kt` (confirma o tipo `NavigationEntry` — `id`, `label`, `depth`, `expandable`,
+  `expanded` — já achatado, decisions/0034), `ConteudoInicial.kt` (debug e release, confirma que só
+  a Navegação usa dado de exemplo estático, sem nenhuma lógica de expandir/recolher),
+  `MotorApp.kt` (confirma `onEntryClicked = { current = AppScreen.Configuration }`, ignorando o
+  parâmetro de verdade), `Content.kt`/`ContentPackageStorage.kt` (`core/content`, confirma
+  `listStoredContentInstances(storageDirectory: File): List<ContentInstance>` já pronta),
+  `Hierarchy.kt` (`core/hierarchy`, confirma `Ordering` como tipo separado da ordem de exibição).
+- Releitura de `decisions/0030` (acordeão) e `decisions/0034` (LazyColumn achatada, lazy) para
+  confirmar o que já estava decidido (nunca reescrever) e o que explicitamente ficou de fora (o
+  formato de dado que alimenta a lista achatada — ponto exato desta tarefa).
+- Reconfirmado, lendo `modulos/motor/schemas/pacote-de-conteudo.schema.json`, que `themes` e
+  `events` têm `minItems: 1` em todo nível — nenhuma instância ou tema guardado pode existir sem
+  filho, então "expansível" nunca precisa de uma checagem de lista vazia à parte.
+- Duas perguntas sem resposta em nenhum documento (identificador de cada linha; estado inicial
+  expandido ou recolhido) — nenhuma tem fonte externa nem precedente de mercado aplicável (mesma
+  categoria já registrada nas investigações de 17 e 18-08-2026 sobre nome de campo: decisão de
+  implementação pura, sem alternativa de mercado a comparar) — resolvidas em
+  [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>).
+- `NavigationHierarchy.kt` escrito só depois de todo o acima, sem abrir `MotorApp.kt` de novo
+  durante a escrita em si -- testado com `NavigationHierarchyTest.kt` (`kotlin-test`, sem
+  Robolectric, mesma ferramenta de `SessionViewModelTest.kt`): `gradlew :app:testDebugUnitTest
+  --tests "org.nexo.motor.app.ui.NavigationHierarchyTest"`, `BUILD SUCCESSFUL`, sete testes — um
+  deles revelou um erro no próprio teste, não no código (asserção que não levava em conta o evento
+  de um tema aparecendo encaixado antes do tema seguinte na lista achatada, com tudo expandido por
+  padrão), corrigido antes de prosseguir.
+- Achado de ferramenta, sem relação com o requisito em si: `./gradlew`, nesta worktree nova, veio
+  sem permissão de execução (`chmod +x` necessário antes do primeiro comando) — registrado em
+  `pitfalls.md`, não aqui.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1508,5 +1556,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.30.0 | 03-09-2026 | Acrescentada a investigação de fundamentação em documento da revisão final de PR — cinco pontos checados, dois viram achado real, dois viram ajuste direto de teste, um confirmado sem necessidade de correção (proporção de layout e recuo de navegação, fora do escopo de `decisions/0035`). | Achados na revisão final de PR (revisor-visao-de-conjunto, revisor-testes, revisor-valores-fixos) |
 | 0.31.0 | 04-09-2026 | Acrescentada a investigação da confirmação visual real, contornando o limite de ambiente do emulador registrado em 01-09-2026 — rodar o emulador sem janela (`-no-window`) permitiu ligar o sistema Android e tirar captura de tela real, confirmando a ausência da barra de título nativa. | Resolução da pendência "Confirmar visualmente que a barra de título nativa..." em `tasks.md` |
 | 0.32.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.33.0 | 15-12-2026 | Acrescentada a investigação da conversão da hierarquia guardada em entradas do acordeão de navegação. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

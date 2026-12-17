@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.64.0 |
+| Versão | 0.67.0 |
 | Data | 16-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -175,6 +175,9 @@
   resolução do alcance real de uma sessão a partir da seleção da
   Navegação, e montagem da configuração/estado inicial exigidos pelo
   `SessionViewModel`.
+- [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) —
+  acesso da tela de jogo à imagem real do fotograma decidido, fechando
+  o ponto 4 de decisions/0038.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -258,5 +261,8 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.62.0 | 15-12-2026 | Acrescentado ponteiro para decisions/0048 e `NavigationHierarchy.kt`. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.63.0 | 16-12-2026 | Acrescentado ponteiro para decisions/0049 e `SessionConfigurationBuilder.kt`. | Resolução de [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
 | 0.64.0 | 16-12-2026 | Nenhum ponteiro novo (`SessionConfigurationBuilder.kt`/`findings.md`/`tasks.md` já citados). | Revisão independente (três assistentes) encontrou e corrigiu um nome de arquivo de relatório errado e duas duplicações de código; achado real de pane em `core/session/SessionScope.kt` (código já existente, não corrigido) registrado como pendência nova. Suíte completa rodada de novo, `BUILD SUCCESSFUL`. |
+| 0.65.0 | 16-12-2026 | Acrescentado ponteiro para decisions/0050. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) — tela de jogo passa a mostrar a imagem real do fotograma, com teste novo e suíte completa rodada ao vivo |
+| 0.66.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de ajustes em pitfalls.md, findings.md e tasks.md desta mesma tarefa. | Fechamento da mesma tarefa |
+| 0.67.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de architecture.md, findings.md e tasks.md subirem de versão mais uma vez na mesma tarefa. | Fechamento da mesma tarefa |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

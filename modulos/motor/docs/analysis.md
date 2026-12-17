@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.35.0 |
+| Versão | 0.36.0 |
 | Data | 16-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
@@ -1591,6 +1591,96 @@ não um erro novo introduzido por esta tarefa.
   `ReportPdfRenderer.kt`.
 - Suíte completa rodada de novo depois do ajuste: 147 testes, `BUILD SUCCESSFUL`.
 
+### <a id="2026-12-16-acesso-a-imagem-real-na-tela-de-referencia"></a>2026-12-16 — Acesso real da tela de jogo à imagem do fotograma, fechando o ponto 4 de `decisions/0038`
+
+**Levou a:** [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>)
+
+*Resumo simples:* [decisions/0038](<../decisions/0038-carregamento-de-imagem-de-fotograma-na-tela.md>)
+já tinha decidido como decodificar a imagem (`BitmapFactory`, fora da thread principal, cache por
+caminho), mas deixou de propósito, pro momento da implementação, como a tela chega até os bytes —
+`ContentPackageArchive` precisa estar acessível na hora em que a tela pede a imagem, e quem decide
+isso é sempre `app`, nunca `core` (RNF-MOD-01). Essa escolha, adiada até aqui, foi resolvida nesta
+tarefa.
+
+*Detalhe técnico:*
+- Duas alternativas reais comparadas: abrir e fechar `ContentPackageArchive` a cada leitura de
+  imagem (sem `Closeable` nenhum atravessando o ciclo de vida da sessão), ou manter uma única
+  instância aberta durante toda a sessão em jogo, fechando só ao sair. A troca de imagem de
+  referência só acontece quando a sessão avança de posição (não a cada recomposição, já que
+  `ReferenceContent` cacheia o resultado decodificado por caminho via `produceState`) — abrir um
+  `ZipFile` algumas vezes por sessão é custo desprezível perto do risco de vazamento de recurso de
+  manter um `Closeable` vivo dentro do `ViewModel`. Primeira alternativa escolhida.
+- `SessionGameScreen` (e a cadeia até `ReferenceContent`) passa a receber
+  `readFrameImage: (String) -> ByteArray`, nunca um `ContentPackageArchive` nem um `File` direto —
+  mantém a tela agnóstica de onde o pacote está guardado. `MotorApp()` fornece essa função abrindo
+  o arquivo já guardado ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>))
+  dentro de um bloco `use {}` que fecha assim que a imagem é lida.
+- Escrever o teste desse caminho revelou duas lacunas de ferramenta, nenhuma delas no código de
+  produção: o `.zip` de teste compartilhado entre `ImportPickedContentPackageTest` e
+  `MotorAppTest` nunca escrevia as imagens `frame.png`/`zero.png` que o próprio manifesto de teste
+  já referenciava — achado real, registrado em
+  [findings.md#2026-12-16-fixture-de-teste-do-pacote-de-conteudo-nao-tinha-imagem-de-verdade](<findings.md#2026-12-16-fixture-de-teste-do-pacote-de-conteudo-nao-tinha-imagem-de-verdade>);
+  e `captureToImage()`, usado pra conferir a imagem de verdade renderizada na tela, lança erro de
+  ponteiro nulo sob o modo gráfico padrão deste módulo (`LEGACY`), exigindo
+  `@GraphicsMode(GraphicsMode.Mode.NATIVE)` só no método de teste em questão — armadilha registrada
+  em [pitfalls.md#2026-12-16-captureimage-exige-graphicsmode-native](<pitfalls.md#2026-12-16-captureimage-exige-graphicsmode-native>).
+- Primeira tentativa de conferir o pixel decodificado, no canto `(0,0)` da imagem capturada, falhou
+  — a imagem de um pixel só é esticada e centralizada pra caber na área da tela
+  (`ContentScale.Fit`), então o canto cai fora da área de verdade da imagem; corrigido amostrando o
+  pixel do centro.
+- Suíte completa (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`) rodada ao vivo,
+  `BUILD SUCCESSFUL`.
+
+### <a id="2026-12-16-revisao-de-quatro-agentes-do-pr-da-imagem-real-na-referencia"></a>2026-12-16 — Revisão de quatro agentes (DRY, valores fixos, overfit nos testes, cadeia documental) do PR da imagem real na Referência
+
+**Levou a:** correções diretas em `ContentPackageTestFixtures.kt`, `SessionGameScreenTest.kt`,
+`findings.md`, `pitfalls.md`, `architecture.md` e `tasks.md` -- nenhuma envolveu escolher entre
+alternativas reais
+
+*Resumo simples:* quatro assistentes de revisão rodados em paralelo contra o PR de
+[decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>), cada um checando
+um critério diferente (duplicação de código, valor fixo que deveria vir de outro lugar, teste que
+não prova de verdade o comportamento, cadeia de documentação completa). Três achados reais,
+corrigidos direto depois de confirmados contra o próprio código.
+
+*Detalhe técnico:*
+- Três das primeiras rodadas de agentes caíram por limite de uso da sessão antes de produzir
+  resultado — ambiente, não achado sobre o código; relançadas do zero até as quatro completarem de
+  verdade.
+- **DRY:** `onePixelPngBytes()` (gera a imagem PNG mínima usada em teste) estava escrita duas vezes,
+  com o mesmo código, em `ContentPackageTestFixtures.kt` e em `SessionGameScreenTest.kt` — a única
+  diferença entre as duas cópias (uma define a cor do pixel, a outra não) não tinha propósito real,
+  já que nenhum teste conferia essa cor. Corrigido: versão única em `ContentPackageTestFixtures.kt`
+  (arquivo de fixtures compartilhadas), `SessionGameScreenTest.kt` reaproveita.
+- **Valores fixos:** nenhum achado real. Três pontos aparentemente suspeitos, checados e
+  descartados: `ByteArray(0)` no caminho de demonstração (atalho documentado pra um trecho que
+  nunca roda de verdade), `REFERENCE_IMAGE_TAG` (etiqueta de teste, não dado de domínio), e os
+  nomes `frame.png`/`zero.png` (valor de fixture, não produção) — os valores reais (diretório/nome
+  de arquivo do pacote guardado) continuam vindo das decisões já tomadas
+  ([decisions/0038](<../decisions/0038-carregamento-de-imagem-de-fotograma-na-tela.md>),
+  [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)).
+- **Overfit nos testes:** nenhuma asserção conferia o conteúdo real da imagem decodificada — uma
+  implementação quebrada que sempre decodificasse uma imagem fixa passaria no teste do mesmo jeito.
+  Corrigido acrescentando `captureToImage()` e a conferência do pixel de verdade (ver entrada
+  anterior). Achado extra do mesmo agente: a afirmação, em `findings.md`, de que o Robolectric usa
+  "modo gráfico nativo" por padrão estava imprecisa — o padrão real deste módulo é `LEGACY`
+  (nenhum `@GraphicsMode(NATIVE)` nem `robolectric.properties` configurado antes desta tarefa);
+  mesmo nesse modo, `ShadowBitmapFactory.decodeByteArray` decodifica de verdade os bytes recebidos
+  via `javax.imageio.ImageIO` — confirmado por leitura direta do bytecode de
+  `shadows-framework`/`robolectric` 4.16.1, já que nenhuma documentação oficial do Robolectric
+  declara esse padrão explicitamente. `findings.md` corrigido pra refletir isso.
+- **Cadeia documental:** o item marcado como resolvido em `tasks.md` repetia o mecanismo técnico
+  inteiro (`BitmapFactory`, `produceState`, `readFrameImage`) em vez de só apontar pra
+  `decisions/0050`, contra a própria regra do projeto de que pendência resolvida vira só ponteiro
+  pra ADR — reintroduzindo exatamente o problema que uma entrada vizinha, no changelog imediatamente
+  anterior do mesmo arquivo, já tinha corrigido. Corrigido, trim pro ponteiro. Ponto de julgamento
+  levantado pelo mesmo agente — `pitfalls.md` nunca tinha sido tocado nesta tarefa, por ser a
+  primeira vez que o módulo decodifica pixel de verdade sob Robolectric — resolvido como achado
+  real, pela armadilha registrada na entrada anterior.
+- Confirmado, antes de aplicar qualquer correção, que nenhum arquivo tinha ficado solto no
+  repositório por causa da investigação do agente de overfit.
+- Suíte completa rodada de novo depois de todas as correções, `BUILD SUCCESSFUL`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1635,5 +1725,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.33.0 | 15-12-2026 | Acrescentada a investigação da conversão da hierarquia guardada em entradas do acordeão de navegação. | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.34.0 | 16-12-2026 | Acrescentada a investigação da revisão de PR da conversão da hierarquia em entradas de navegação — cinco achados reais, corrigidos direto. | Revisão de PR (`/revisar-pr`, quatro assistentes) |
 | 0.35.0 | 16-12-2026 | Acrescentada a investigação que confirma, com teste ao vivo, que o limite do Robolectric com `PdfDocument` (já conhecido) também bloqueia teste de integração de `MotorApp()` depois de ligar `SessionViewModel` de verdade. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
+| 0.36.0 | 16-12-2026 | Acrescentadas duas investigações: o acesso real da tela de jogo à imagem do fotograma, fechando o ponto 4 de `decisions/0038`; e a revisão de quatro agentes desse mesmo PR (DRY, valores fixos, overfit nos testes, cadeia documental), com três achados reais corrigidos direto. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>); revisão de PR (quatro assistentes) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

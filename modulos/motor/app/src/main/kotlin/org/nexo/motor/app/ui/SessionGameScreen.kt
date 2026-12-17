@@ -1,5 +1,7 @@
 package org.nexo.motor.app.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +18,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.nexo.motor.app.R
 import org.nexo.motor.core.connectivity.ConnectionState
 import org.nexo.motor.core.connectivity.Radio
@@ -48,6 +56,7 @@ fun SessionGameScreen(
     onExitCancelled: () -> Unit,
     onExitConfirmed: () -> Unit,
     onPauseRequested: () -> Unit,
+    readFrameImage: (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -56,6 +65,7 @@ fun SessionGameScreen(
             onScreenAcknowledged = onScreenAcknowledged,
             onSkipRequested = onSkipRequested,
             onContinueRequested = onContinueRequested,
+            readFrameImage = readFrameImage,
         )
         Row(
             modifier = Modifier
@@ -89,9 +99,10 @@ private fun SessionGameScreenContent(
     onScreenAcknowledged: () -> Unit,
     onSkipRequested: () -> Unit,
     onContinueRequested: () -> Unit,
+    readFrameImage: (String) -> ByteArray,
 ) {
     when (screen) {
-        is SessionScreen.Reference -> ReferenceContent(screen)
+        is SessionScreen.Reference -> ReferenceContent(screen, readFrameImage)
         is SessionScreen.AwaitingAttempt -> AwaitingAttemptContent(screen, onSkipRequested)
         is SessionScreen.AttemptAccepted -> AcknowledgeableContent(
             text = screen.confirmationText,
@@ -115,13 +126,28 @@ private fun SessionGameScreenContent(
     }
 }
 
+const val REFERENCE_IMAGE_TAG = "reference-image"
+
 @Composable
-private fun ReferenceContent(screen: SessionScreen.Reference) {
-    // screen.referenceImage é só o caminho do fotograma dentro do pacote de conteúdo (PD-IMP-01)
-    // -- a estratégia de carregamento já está decidida (decisions/0038); falta só a parte de
-    // acesso ao pacote de conteúdo já importado (ContentPackageArchive) pra aplicá-la aqui -- ver
-    // tasks.md. Texto provisório até essa pendência fechar.
-    Text(text = "Referência: ${screen.referenceImage}", style = MaterialTheme.typography.bodyLarge)
+private fun ReferenceContent(screen: SessionScreen.Reference, readFrameImage: (String) -> ByteArray) {
+    // decisions/0038 (decodificação, fora da thread principal, cache por caminho) + decisions/0050
+    // (de onde vêm os bytes) -- produceState já decodifica de novo só quando referenceImage muda,
+    // cumprindo as duas decisões ao mesmo tempo.
+    val imageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = screen.referenceImage) {
+        value = withContext(Dispatchers.Default) {
+            val bytes = readFrameImage(screen.referenceImage)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+        }
+    }
+    imageBitmap?.let { bitmap ->
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag(REFERENCE_IMAGE_TAG),
+        )
+    }
 }
 
 @Composable

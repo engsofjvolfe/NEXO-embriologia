@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.61.0 |
+| Versão | 0.63.0 |
 | Data | 16-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -902,8 +902,21 @@ mesma pasta (`test`, nunca `androidTest`) dos demais testes de `app` —
 ver [decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>).
 O que esse teste prova é comportamento (texto certo pro estado certo,
 botão certo chamando o método certo do `ViewModel`), nunca aparência
-real (pixel, cor, espaçamento) — isso já foi validado no protótipo
-navegável e na avaliação heurística acima.
+visual (cor, fonte, espaçamento) — isso já foi validado no protótipo
+navegável e na avaliação heurística acima. Exceção estreita: o teste
+do estado "Referência" confere um pixel da imagem exibida, mas não por
+aparência — é a única forma de provar que a tela mostra o conteúdo de
+verdade decodificado, não um resultado fixo descartando os bytes
+recebidos (ver parágrafo seguinte, `pitfalls.md`).
+
+`SessionGameScreen` ganha o parâmetro `readFrameImage: (String) -> ByteArray`, repassado até
+`ReferenceContent` — fecha o ponto 4 de
+[decisions/0038](<../decisions/0038-carregamento-de-imagem-de-fotograma-na-tela.md>). `MotorApp()`
+fornece essa função a partir do pacote guardado (decisions/0046) da instância em jogo, com o
+mecanismo exato (abrir/fechar a cada leitura) decidido em
+[decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>). Mecanismo de teste
+desse pixel (`captureToImage()`, exige `@GraphicsMode(NATIVE)` só nesse método): ver
+[pitfalls.md](<pitfalls.md#2026-12-16-captureimage-exige-graphicsmode-native>).
 
 ##### Ligação com o núcleo do motor
 
@@ -1309,5 +1322,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.59.0 | 15-12-2026 | Seção do pacote `content` ganha o campo novo `collectionPurpose` em `ContentInstance` e a função `retentionPeriodText`, ao lado de `ContentPackageStorage.kt` (decisions/0046). Seção "Ponto de entrada real (MotorApp)" ganha quarta limitação explícita: `AppScreen.Consent` ainda mostra texto fixo, não a finalidade e o prazo reais — mesma causa raiz da limitação de `SessionViewModel` (Navegação sem lógica real). | Resolução de [decisions/0047](<../decisions/0047-consentimento-informa-finalidade-e-prazo-real.md>), reconciliada com [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) ao mesclar `develop` |
 | 0.60.0 | 15-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a primeira das quatro limitações (Navegação sem lógica real) — resolvida; `entries` passa a vir de `listStoredContentInstances`/`navigationEntriesFrom`, nunca mais de `conteudoInicialDeNavegacao()` (removida de `ConteudoInicial.kt`, debug e release); tabela de encadeamento ganha `navigationSelectionFor`/`NavigationSelection`: tocar numa entrada-folha resolve a instância/tema/evento reais antes de trocar pra `AppScreen.Configuration`. Limitações restantes (`SessionViewModel`, `AppScreen.Consent`) passam a apontar só pro nome da pendência em `tasks.md`, sem repetir a causa raiz já detalhada lá. Corrigida também a descrição do conteúdo de exemplo das cinco funções restantes de `ConteudoInicial.kt`, que ainda citava "dois temas" (característica do exemplo de Navegação removido). | Resolução de [decisions/0048](<../decisions/0048-conversao-da-hierarquia-em-entradas-de-navegacao.md>) |
 | 0.61.0 | 16-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `SessionViewModel` nunca instanciado — resolvida, com `SessionConfigurationBuilder.kt` descrito. Tabela de encadeamento e o parágrafo seguinte corrigidos: `MotorApp()` já distingue `hasNextEvent` (campo já decidido em decisions/0022, só não lido até agora) em vez de sempre ir ao Resultado. Seção "Ligação com o núcleo do motor" passa a citar `onContinueRequested` entre os métodos já ligados de verdade. | Resolução de [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
+| 0.62.0 | 16-12-2026 | Seção "Interface" ganha ponteiro pra ADR nova. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.63.0 | 16-12-2026 | Seção "Interface" precisa a exceção do teste do estado Referência (confere o pixel decodificado, não aparência visual) e aponta pro mecanismo desse teste em `pitfalls.md`. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -176,6 +176,9 @@
 - Tela de jogo do motor ligada de verdade à lógica real de sessão
   (`SessionViewModel`), em vez de conteúdo de demonstração — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Tela de jogo do motor mostrando a imagem real do fotograma na
+  referência, em vez do caminho do arquivo como texto — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

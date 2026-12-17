@@ -20,8 +20,10 @@ import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
 import org.nexo.motor.core.content.ContentInstance
+import org.nexo.motor.core.content.ContentPackageArchive
 import org.nexo.motor.core.content.listStoredContentInstances
 import org.nexo.motor.core.content.sanitizeFileNameBase
+import org.nexo.motor.core.content.sanitizeInstanceFileName
 import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.report.SessionConfiguration
 import org.nexo.motor.core.session.SessionState
@@ -36,6 +38,12 @@ private const val CONTENT_PACKAGES_DIRECTORY_NAME = "pacotes-de-conteudo"
 
 internal fun contentPackagesDirectory(context: Context): File =
     File(context.filesDir, CONTENT_PACKAGES_DIRECTORY_NAME)
+
+// decisions/0050: abre e fecha o pacote guardado (decisions/0046) a cada leitura de imagem, nunca
+// mantém o arquivo aberto entre uma leitura e outra.
+private fun readStoredFrameImage(context: Context, instanceName: String, path: String): ByteArray =
+    ContentPackageArchive(File(contentPackagesDirectory(context), sanitizeInstanceFileName(instanceName)))
+        .use { it.readImage(path) }
 
 // O seletor de arquivo (ACTION_OPEN_DOCUMENT, DA-IMP-04) devolve um Uri de conteúdo, nunca um File
 // direto -- core só sabe trabalhar com java.io.File (decisions/0046, decisão 2), então o conteúdo
@@ -333,6 +341,7 @@ fun MotorApp() {
                         session.viewModel.onPauseRequested()
                         current = AppScreen.Paused(session.viewModel.currentEventName())
                     },
+                    readFrameImage = { path -> readStoredFrameImage(context, session.instanceName, path) },
                 )
             } else {
                 SessionGameScreen(
@@ -344,6 +353,10 @@ fun MotorApp() {
                     onExitCancelled = { gameUiState = gameUiState.copy(exitConfirmationRequested = false) },
                     onExitConfirmed = { current = AppScreen.Result },
                     onPauseRequested = { current = AppScreen.Paused("") },
+                    // conteudoInicialDeEstadoDeJogo() (decisions/0042) sempre começa em
+                    // AwaitingAttempt e nunca chega a SessionScreen.Reference -- nunca chamada de
+                    // verdade neste caminho de demonstração.
+                    readFrameImage = { ByteArray(0) },
                 )
             }
         }

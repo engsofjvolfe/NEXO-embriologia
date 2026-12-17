@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Pitfalls |
-| Versão | 0.14.0 |
+| Versão | 0.15.0 |
 | Data | 16-12-2026 |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
@@ -322,6 +322,29 @@ no repositório — o problema se repete a cada worktree nova nesta máquina, at
 execução seja corrigido e commitado na raiz do `git` (mudança deliberadamente fora do escopo desta
 tarefa, por afetar todo checkout futuro do repositório, não só este módulo).
 
+### <a id="2026-12-16-captureimage-exige-graphicsmode-native"></a>2026-12-16 — `captureToImage()` em teste de Compose exige `@GraphicsMode(NATIVE)`, nunca disponível no modo padrão (`LEGACY`) deste módulo
+
+*Resumo simples:* conferir o pixel de verdade de uma imagem desenhada numa tela de Compose, dentro
+de um teste Robolectric, só funciona se esse teste pedir explicitamente o modo gráfico "nativo" do
+Robolectric — sem isso, a chamada que captura a imagem renderizada (`captureToImage()`) lança um
+erro de ponteiro nulo, mesmo com todo o resto da tela funcionando normalmente.
+
+*Detalhe técnico:* este módulo nunca declarou `@GraphicsMode(NATIVE)` nem um
+`robolectric.properties` — o modo gráfico aplicado por padrão a todo teste já escrito aqui é
+`LEGACY` (confirmado por leitura direta do bytecode de `GraphicsModeConfigurer`, dentro de
+`shadows-framework-4.16.1.jar`/`robolectric-4.16.1.jar`, já que nenhum documento oficial do
+Robolectric declara esse padrão de forma direta). Esse modo já atende toda asserção de texto/tag/
+clique já usada em `SessionGameScreenTest.kt` e nos demais testes de tela deste módulo — nenhuma
+delas depende de pixel real. `composeTestRule.onNodeWithTag(...).captureToImage()`, usado pela
+primeira vez ao fortalecer o teste do estado "Referência" (prova que a imagem exibida é de verdade
+a decodificada, não um placeholder — ver `findings.md`, `decisions/0050`), lançou
+`NullPointerException` sob o modo `LEGACY`. Corrigido anotando só esse método de teste com
+`@GraphicsMode(GraphicsMode.Mode.NATIVE)` (Robolectric aceita essa anotação por método, não só por
+classe) — o resto da suíte continua em `LEGACY`, sem mudança de comportamento. Depois disso,
+`captureToImage()` funciona, mas devolve a imagem inteira do nó, não só o fotograma de 1x1 original
+— esticado por `ContentScale.Fit` (padrão) pra caber na tela: conferir o pixel do centro da imagem
+capturada, não do canto, evita cair numa faixa de letterboxing vazia.
+
 ## Referências
 
 Fontes citadas nas armadilhas acima, no formato definido pela norma
@@ -363,5 +386,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.12.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.13.0 | 15-12-2026 | Acrescentada a armadilha de `gradlew` chegar sem permissão de execução numa worktree nova, nesta máquina Linux. | Achado ao rodar o teste de `NavigationHierarchy.kt` numa worktree recém-criada |
 | 0.14.0 | 16-12-2026 | Armadilha de 15-12-2026 (`gradlew` sem permissão de execução) passa a citar a armadilha irmã de 15-08-2026 (`local.properties`) por link markdown, em vez de só prosa solta. | Achado na revisão de PR (revisor-referencias-cruzadas) |
+| 0.15.0 | 16-12-2026 | Acrescentada a armadilha de `captureToImage()` exigir `@GraphicsMode(NATIVE)`, nunca disponível no modo padrão (`LEGACY`) deste módulo. | Achado ao fortalecer o teste do estado "Referência" pra conferir o pixel de verdade exibido na tela |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -237,6 +237,36 @@ class MotorAppTest {
         composeTestRule.onNodeWithText("Li e concordo").assertIsDisplayed()
     }
 
+    // decisions/0051: EI-REG-09 -- finalidade (collection_purpose) e prazo (retention_period,
+    // convertido por retentionPeriodText) reais da instância, nunca mais o texto de exemplo fixo
+    // que `conteudoInicialDeTextoDeConsentimento()` mostrava antes. Valores diferentes do padrão
+    // da fixture (findings.md, 2026-12-17, achado do revisor-testes) -- se `consentTextFor`
+    // ignorasse `instance` e devolvesse sempre o texto do padrão, este teste pegaria o erro.
+    @Test
+    fun `decisions0051 - tela de Consentimento mostra a finalidade e o prazo reais da instancia`() {
+        pausedSessionFile().delete()
+        storeContentPackage(
+            contentPackageZip(
+                contentPackageManifest(
+                    events = listOf(
+                        TestEventSpec(name = "Evento 1", frameCount = 4, ordering = "ordered", position = 1),
+                        TestEventSpec(name = "Evento 2", frameCount = 1, ordering = "ordered", position = 2),
+                    ),
+                    retentionPeriod = "P6M",
+                    collectionPurpose = "pesquisa de uso de peças físicas",
+                ),
+            ),
+            contentPackagesDirectory(RuntimeEnvironment.getApplication()),
+        )
+
+        composeTestRule.setContent { MotorApp() }
+        composeTestRule.onNodeWithText("Evento 1").performClick()
+        composeTestRule.onNodeWithText("Iniciar sessão").performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText("pesquisa de uso de peças físicas Os dados que identificam quem joga ficam guardados por 6 meses.")
+            .assertIsDisplayed()
+    }
+
     @Test
     fun `decisions0045 - tocar em Importar conteudo na navegacao leva a essa tela, e Voltar retorna`() {
         pausedSessionFile().delete()
@@ -272,6 +302,23 @@ class MotorAppTest {
     fun `decisions0045 - tocar no lembrete de consentimento na Configuracao volta pro Consentimento`() {
         pausedSessionFile().delete()
         runBlocking { saveConsentChoice(RuntimeEnvironment.getApplication(), RememberedConsent(given = true)) }
+        // decisions/0051, findings.md 2026-12-17: valores diferentes do padrão da fixture, pra
+        // este caminho (lembrete, dentro de AppScreen.Configuration) também provar que o texto vem
+        // do dado real de `selection.instance`, nunca de pendingSessionStart (nulo aqui) nem de
+        // uma coincidência com o texto fixo de antes.
+        storeContentPackage(
+            contentPackageZip(
+                contentPackageManifest(
+                    events = listOf(
+                        TestEventSpec(name = "Evento 1", frameCount = 4, ordering = "ordered", position = 1),
+                        TestEventSpec(name = "Evento 2", frameCount = 1, ordering = "ordered", position = 2),
+                    ),
+                    retentionPeriod = "P6M",
+                    collectionPurpose = "pesquisa de uso de peças físicas",
+                ),
+            ),
+            contentPackagesDirectory(RuntimeEnvironment.getApplication()),
+        )
 
         composeTestRule.setContent { MotorApp() }
         composeTestRule.onNodeWithText("Evento 1").performClick()
@@ -280,5 +327,7 @@ class MotorAppTest {
             .performClick()
 
         composeTestRule.onNodeWithText("Li e concordo").assertIsDisplayed()
+        composeTestRule.onNodeWithText("pesquisa de uso de peças físicas Os dados que identificam quem joga ficam guardados por 6 meses.")
+            .assertIsDisplayed()
     }
 }

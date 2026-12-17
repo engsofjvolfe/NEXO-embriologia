@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.67.0 |
-| Data | 16-12-2026 |
+| Versão | 0.68.0 |
+| Data | 17-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -178,6 +178,9 @@
 - [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) —
   acesso da tela de jogo à imagem real do fotograma decidido, fechando
   o ponto 4 de decisions/0038.
+- [decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) —
+  forma como `AppScreen.Consent` carrega a instância real decidida,
+  ligando a tela de Consentimento à finalidade e ao prazo reais.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -264,5 +267,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.65.0 | 16-12-2026 | Acrescentado ponteiro para decisions/0050. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) — tela de jogo passa a mostrar a imagem real do fotograma, com teste novo e suíte completa rodada ao vivo |
 | 0.66.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de ajustes em pitfalls.md, findings.md e tasks.md desta mesma tarefa. | Fechamento da mesma tarefa |
 | 0.67.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de architecture.md, findings.md e tasks.md subirem de versão mais uma vez na mesma tarefa. | Fechamento da mesma tarefa |
+| 0.68.0 | 17-12-2026 | Acrescentado ponteiro para decisions/0051. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) — tela de Consentimento passa a mostrar a finalidade e o prazo reais da instância, com teste novo (fortalecido depois de achado de revisão em findings.md) e suíte completa rodada ao vivo |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

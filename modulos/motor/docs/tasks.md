@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.82.0 |
-| Data | 16-12-2026 |
+| Versão | 0.84.0 |
+| Data | 17-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -47,21 +47,6 @@ Convenção dos códigos citados aqui:
 > mais rápido, é onde o trabalho recente se concentra); pendências do
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
-
-- [ ] **Ligar a tela de Consentimento de verdade à finalidade
-      (`collection_purpose`) e ao prazo (`retention_period`) reais da
-      instância carregada — hoje ainda mostra texto de exemplo fixo.**
-
-      *Resumo simples:* o campo de finalidade e a função que traduz o
-      prazo técnico pra frase legível já existem (decisions/0047), mas
-      `ConsentScreen.kt` ainda não os recebe — continua mostrando o
-      texto de exemplo de sempre.
-
-      *Detalhe técnico:* a ligação de evento selecionado/
-      `SessionViewModel` que bloqueava esta pendência já está resolvida
-      (ver Resolvidas) — falta só passar `instance.collectionPurpose` e
-      `retentionPeriodText(instance.retentionPeriod)` pro
-      `ConsentScreen`, em vez do texto de exemplo.
 
 - [ ] **Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel`
       real — jogar com peça física continua impossível.**
@@ -133,6 +118,24 @@ Convenção dos códigos citados aqui:
       resultado — só falta a implementação, que não fazia parte do
       pedido resolvido em `decisions/0048`. Achado na revisão de PR
       (revisor-visao-de-conjunto).
+
+- [ ] **`architecture.md` diz que `ConteudoInicial.kt` tem "cinco
+      funções" — o número real hoje é um.**
+
+      *Resumo simples:* a seção "Ponto de entrada real (MotorApp)" de
+      `architecture.md` descreve `ConteudoInicial.kt` (debug e
+      release) como tendo cinco funções do padrão
+      `conteudoInicialDe*()`. O arquivo, hoje, tem uma só:
+      `conteudoInicialDeEstadoDeJogo()`.
+
+      *Detalhe técnico:* achado em duas revisões de PR independentes
+      (revisor-visao-de-conjunto, revisor-referencias-cruzadas).
+      Decisions/0042 fixou cinco funções originalmente;
+      decisions/0048 e decisions/0051 cada uma removeu uma função,
+      como consequência de dado real substituindo exemplo fixo, sem
+      nenhuma delas atualizar essa contagem em `architecture.md`. Sem
+      decisão ainda de quanto detalhe a correção deve carregar (só o
+      número atual, ou também qual ADR removeu qual função).
 
 - [ ] **Persistir a configuração da sessão (`SessionConfiguration`) e
       a instância a que ela pertence, pra retomar uma sessão pausada
@@ -415,6 +418,12 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Ligar a tela de Consentimento de verdade à finalidade
+      (`collection_purpose`) e ao prazo (`retention_period`) reais da
+      instância carregada.** Resolvido — ver
+      [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug`, `BUILD SUCCESSFUL`.
 - [x] **Escolher a linguagem de programação do aplicativo.** Resolvido
       — ver
       [decisions/0001-linguagem-do-aplicativo.md](<../decisions/0001-linguagem-do-aplicativo.md>).
@@ -992,5 +1001,7 @@ como mudança de conteúdo real. -->
 | 0.80.0 | 16-12-2026 | Item resolvido "Ligar `SessionViewModel` de verdade..." trimado — passa a apontar pra `architecture.md` em vez de repetir o mecanismo. Pendência nova acrescentada: "Decidir o que acontece quando um tema 'com ordem' não tem nenhum evento 'com ordem'...", achado real de pane em código já existente, revelado por esta tarefa. | Revisão independente dos arquivos desta tarefa |
 | 0.81.0 | 16-12-2026 | Pendência "Escrever o teste do estado Referência..." resolvida — movida para Resolvidas, ponteiro pra decisions/0050. | Resolução de [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.82.0 | 16-12-2026 | Item resolvido "Escrever o teste do estado Referência..." ganha ponteiro pra `pitfalls.md`, sobre o mecanismo do teste que confere o pixel decodificado. | Resolução de [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.83.0 | 17-12-2026 | Pendência "Ligar a tela de Consentimento de verdade..." resolvida — movida para Resolvidas. | Resolução de [decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
+| 0.84.0 | 17-12-2026 | Pendência nova: `architecture.md` cita "cinco funções" em `ConteudoInicial.kt`, número já incorreto (hoje é uma). | Achados na revisão de PR (revisor-visao-de-conjunto, revisor-referencias-cruzadas) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

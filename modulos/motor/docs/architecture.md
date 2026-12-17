@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.63.0 |
-| Data | 16-12-2026 |
+| Versão | 0.64.0 |
+| Data | 17-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -1063,9 +1063,9 @@ mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada e
 (`navigationSelectionFor`, `NavigationSelection`, decisions/0048)
 e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
-Duas limitações explícitas seguem, nenhuma delas escondida atrás de dado de exemplo silencioso —
-uma terceira (`SessionViewModel` nunca instanciado dentro de `MotorApp()`) foi resolvida nesta
-mesma tarefa, ver abaixo:
+Uma limitação explícita segue, não escondida atrás de dado de exemplo silencioso — duas outras
+(`SessionViewModel` nunca instanciado dentro de `MotorApp()`; `AppScreen.Consent` com texto fixo)
+já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
 
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
@@ -1076,9 +1076,12 @@ mesma tarefa, ver abaixo:
   parâmetros obrigatórios do construtor, decisions/0026). Achado completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
   registrado como pendência em [`tasks.md`](tasks.md).
-- **`AppScreen.Consent` ainda mostra um texto de finalidade e prazo fixo, não os dados reais de
-  `collection_purpose`/`retention_period` (EI-REG-09, decisions/0047).** Detalhe em
-  [`tasks.md`](tasks.md), pendência "Ligar a tela de Consentimento de verdade...".
+
+`AppScreen.Consent` passa a carregar a `ContentInstance` escolhida, nos dois pontos que levam a essa
+tela — `ConsentScreen` recebe o texto real de finalidade/prazo (`collection_purpose`,
+`retentionPeriodText(retention_period)`), nunca mais o texto de exemplo de
+`conteudoInicialDeTextoDeConsentimento()` (removida, decisions/0042). Forma exata do dado carregado
+e as alternativas descartadas: [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>).
 
 `SessionViewModel` agora é instanciado de verdade dentro de `MotorApp()` ao iniciar uma sessão nova
 (direto, ou depois do Consentimento): `app/ui/SessionConfigurationBuilder.kt` (novo) resolve o
@@ -1324,5 +1327,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.61.0 | 16-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `SessionViewModel` nunca instanciado — resolvida, com `SessionConfigurationBuilder.kt` descrito. Tabela de encadeamento e o parágrafo seguinte corrigidos: `MotorApp()` já distingue `hasNextEvent` (campo já decidido em decisions/0022, só não lido até agora) em vez de sempre ir ao Resultado. Seção "Ligação com o núcleo do motor" passa a citar `onContinueRequested` entre os métodos já ligados de verdade. | Resolução de [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
 | 0.62.0 | 16-12-2026 | Seção "Interface" ganha ponteiro pra ADR nova. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.63.0 | 16-12-2026 | Seção "Interface" precisa a exceção do teste do estado Referência (confere o pixel decodificado, não aparência visual) e aponta pro mecanismo desse teste em `pitfalls.md`. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.64.0 | 17-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `AppScreen.Consent` com texto fixo — resolvida: a tela passa a carregar a `ContentInstance` real, com o mecanismo exato apontado pra ADR nova. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

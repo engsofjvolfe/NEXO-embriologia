@@ -57,8 +57,10 @@ Alternativas reais:
 1. `AppScreen.Consent` passa de `data object` para `data class Consent(val instance:
    ContentInstance) : AppScreen`.
 2. Os dois pontos que hoje escrevem `current = AppScreen.Consent` passam a escrever
-   `current = AppScreen.Consent(instance)`, cada um com a instância que já tem em mãos naquele
-   ponto (`pending.instance` no caminho 1; `selection.instance` no caminho 2).
+   `current = AppScreen.Consent(selection.instance)` — a seleção real já resolvida pela Navegação
+   (decisions/0048), disponível nos dois pontos (`pending.instance`, usado pra montar a
+   `PendingSessionStart` do caminho 1, também vem de `selection.instance`, então os dois caminhos
+   partem da mesma fonte).
 3. O texto mostrado por `ConsentScreen` é montado por uma função nova, privada, dentro de
    `MotorApp.kt` (não em `core` — é só junção de dois textos pra exibição, não lógica de domínio
    reutilizada em mais de um lugar): combina `instance.collectionPurpose` com

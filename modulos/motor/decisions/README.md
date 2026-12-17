@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.28.0 |
-| Data | 16-12-2026 |
+| Versão | 0.29.0 |
+| Data | 17-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -88,6 +88,9 @@
 | [0046](0046-armazenamento-do-conteudo-importado.md) | Armazenamento do conteúdo importado |
 | [0047](0047-consentimento-informa-finalidade-e-prazo-real.md) | Consentimento informa finalidade e prazo real de retenção (EI-REG-09) |
 | [0048](0048-conversao-da-hierarquia-em-entradas-de-navegacao.md) | Conversão da hierarquia guardada em entradas do acordeão de navegação, e resolução da seleção real de evento ao tocar numa entrada-folha |
+| [0049](0049-unidade-do-campo-tempo-de-ociosidade.md) | Unidade do campo "Tempo de ociosidade" |
+| [0050](0050-acesso-a-imagem-real-pela-tela-de-jogo.md) | Acesso da tela de jogo à imagem real do fotograma |
+| [0051](0051-consentimento-recebe-a-instancia-real-via-appscreen.md) | AppScreen.Consent recebe a instância real, em vez de texto fixo |
 
 ## Controle de versão
 
@@ -130,5 +133,6 @@ pelo ADR-NNNN). -->
 | 0.26.0 | 03-09-2026 | ADR 0044 acrescentada ao índice. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.27.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.28.0 | 16-12-2026 | ADRs 0045, 0046, 0047 e 0048 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. | Checagem mecânica ao abrir este arquivo |
+| 0.29.0 | 17-12-2026 | ADRs 0049 e 0050 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0051 acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

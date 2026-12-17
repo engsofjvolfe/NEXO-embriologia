@@ -27,6 +27,12 @@ internal fun contentPackageManifest(
     instanceName: String = "Instância de teste",
     themeName: String = "Tema de teste",
     events: List<TestEventSpec> = listOf(TestEventSpec(name = "Evento 1")),
+    // decisions/0051, achado de revisão (revisor-testes, findings.md 2026-12-17): parametrizáveis
+    // pra algum teste poder provar que um valor exibido na tela vem do dado real da instância, não
+    // de uma coincidência fixa com o padrão abaixo -- mesmos valores de sempre como padrão, não
+    // quebra teste existente.
+    retentionPeriod: String = "P1Y",
+    collectionPurpose: String = "teste",
 ): String {
     // tag_id precisa casar com ^[0-9A-F]+$ (PD-IMP-01) e ser único em todo o pacote -- um contador
     // hexadecimal crescente garante as duas coisas sem precisar nomear cada peça à mão.
@@ -53,8 +59,8 @@ internal fun contentPackageManifest(
           "schema_version": "3.0.0",
           "instance": {
             "name": "$instanceName",
-            "retention_period": "P1Y",
-            "collection_purpose": "teste",
+            "retention_period": "$retentionPeriod",
+            "collection_purpose": "$collectionPurpose",
             "themes": [
               {
                 "name": "$themeName",

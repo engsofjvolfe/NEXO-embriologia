@@ -179,6 +179,9 @@
 - Tela de jogo do motor mostrando a imagem real do fotograma na
   referência, em vez do caminho do arquivo como texto — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Tela de Consentimento do motor mostrando a finalidade e o prazo
+  reais da instância, em vez do texto de exemplo fixo — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

@@ -22,6 +22,7 @@ import org.nexo.motor.app.report.writeReportPdf
 import org.nexo.motor.core.content.ContentInstance
 import org.nexo.motor.core.content.ContentPackageArchive
 import org.nexo.motor.core.content.listStoredContentInstances
+import org.nexo.motor.core.content.retentionPeriodText
 import org.nexo.motor.core.content.sanitizeFileNameBase
 import org.nexo.motor.core.content.sanitizeInstanceFileName
 import org.nexo.motor.core.content.storeContentPackage
@@ -73,11 +74,11 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
  * Navegação. Gatilho de Consentimento e de Importar conteúdo: decisions/0045.
  *
  * A Navegação lê `listStoredContentInstances` de verdade (decisions/0046, decisions/0048); tocar
- * num evento real resolve a seleção de verdade e monta uma sessão real (decisions/0048, esta
- * tarefa) -- só o caminho de retomada de sessão pausada e o texto de Consentimento continuam
- * dependendo de `conteudoInicialDe*()` (`src/debug/ConteudoInicial.kt` em build de depuração,
- * `src/release/ConteudoInicial.kt`, sempre vazio, em build de produção -- decisions/0042),
- * pendências próprias registradas em tasks.md/findings.md.
+ * num evento real resolve a seleção de verdade e monta uma sessão real (decisions/0048) -- só o
+ * caminho de retomada de sessão pausada continua dependendo de `conteudoInicialDeEstadoDeJogo()`
+ * (`src/debug/ConteudoInicial.kt` em build de depuração, `src/release/ConteudoInicial.kt`, sempre
+ * vazio, em build de produção -- decisions/0042), pendência própria registrada em
+ * tasks.md/findings.md.
  */
 private sealed interface AppScreen {
     data class Paused(val eventName: String) : AppScreen
@@ -85,11 +86,20 @@ private sealed interface AppScreen {
 
     // `selection` é a instância/tema/evento reais escolhidos na Navegação (decisions/0048).
     data class Configuration(val selection: NavigationSelection) : AppScreen
-    data object Consent : AppScreen
+
+    // `instance` é a instância real de quem está prestes a iniciar sessão -- fonte de
+    // collectionPurpose/retentionPeriod pro texto real de EI-REG-09 (decisions/0051).
+    data class Consent(val instance: ContentInstance) : AppScreen
     data object ImportContent : AppScreen
     data object Game : AppScreen
     data object Result : AppScreen
 }
+
+// EI-REG-09: finalidade (texto livre, escrito por quem monta o conteúdo) e prazo (convertido do
+// formato técnico pra frase legível, core/content.retentionPeriodText) -- decisions/0051.
+private fun consentTextFor(instance: ContentInstance): String =
+    "${instance.collectionPurpose} Os dados que identificam quem joga ficam guardados por " +
+        "${retentionPeriodText(instance.retentionPeriod)}."
 
 // Ingredientes já prontos de uma sessão real, escolhidos na Configuração, aguardando só o
 // Consentimento (quando não há escolha lembrada) antes de virar um SessionViewModel de verdade --
@@ -286,18 +296,18 @@ fun MotorApp() {
                     // dado de identificação) já foi atendido numa sessão anterior.
                     if (rememberedConsent == null) {
                         pendingSessionStart = pending
-                        current = AppScreen.Consent
+                        current = AppScreen.Consent(selection.instance)
                     } else {
                         activeSession = activateSession(pending, context)
                         current = AppScreen.Game
                     }
                 },
                 rememberedConsentGiven = rememberedConsent?.given,
-                onConsentReminderClicked = { current = AppScreen.Consent },
+                onConsentReminderClicked = { current = AppScreen.Consent(selection.instance) },
             )
         }
-        AppScreen.Consent -> ConsentScreen(
-            consentText = conteudoInicialDeTextoDeConsentimento(),
+        is AppScreen.Consent -> ConsentScreen(
+            consentText = consentTextFor(screen.instance),
             // EI-REG-03: "Continuar" nunca trava a sessão -- sem "Li e concordo" (given = false),
             // a sessão segue normalmente, só sem dado de identificação (findings.md, 2026-09-07).
             onContinueRequested = { given, rememberChoice ->

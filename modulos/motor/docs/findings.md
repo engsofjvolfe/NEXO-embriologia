@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.19.0 |
-| Data | 16-12-2026 |
+| Versão | 0.20.0 |
+| Data | 17-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -586,6 +586,30 @@ pacote).
   Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`, `BUILD
   SUCCESSFUL`.
 
+### <a id="2026-12-17-fixture-de-consentimento-nao-variava-finalidade-prazo"></a>2026-12-17 — Fixture de teste de `collection_purpose`/`retention_period` sempre no mesmo valor, teste da tela de Consentimento não provava a ligação real
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* os dois testes que provam que a tela de Consentimento mostra a finalidade e o
+prazo reais da instância (decisions/0051) usavam sempre os mesmos dois valores da fixture
+compartilhada de teste — então, mesmo que a função que monta o texto ignorasse o dado real e
+devolvesse sempre a mesma frase fixa, os dois testes passariam do mesmo jeito.
+
+*Detalhe técnico:*
+- `ContentPackageTestFixtures.kt`, função `contentPackageManifest`, escrevia
+  `"retention_period": "P1Y"` e `"collection_purpose": "teste"` direto na string do manifesto, sem
+  parâmetro — diferente de `instanceName`/`themeName`/`events`, que já eram parametrizáveis.
+- Achado na revisão independente desta tarefa (`revisor-testes`): se `instance.collectionPurpose`/
+  `instance.retentionPeriod` fossem trocados, dentro de `consentTextFor` (`MotorApp.kt`), por um
+  valor fixo coincidindo com o padrão da fixture, nenhum teste do arquivo pegaria o erro — não
+  existia, em todo `MotorAppTest.kt`, nenhuma instância de teste com valores diferentes desses dois
+  campos.
+- Resolvido acrescentando os dois parâmetros opcionais (`retentionPeriod`, `collectionPurpose`) a
+  `contentPackageManifest`, com os mesmos valores de antes como padrão (preserva todo teste já
+  existente); os dois testes de Consentimento passam a guardar, dentro do próprio teste, uma versão
+  do pacote com valores diferentes do padrão, provando de verdade que o texto muda com o dado real
+  — ver [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -616,5 +640,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.17.0 | 16-12-2026 | Dois achados novos: nome de arquivo do relatório reaproveitava a sanitização do pacote `.zip` (corrigido), e tema "com ordem" sem nenhum evento "com ordem" derruba `SessionScope.kt` (não corrigido, pendência nova). | Revisão independente dos arquivos desta tarefa |
 | 0.18.0 | 16-12-2026 | Achado novo: fixture de teste do pacote de conteúdo não tinha as imagens de verdade dentro do `.zip` (corrigido). | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.19.0 | 16-12-2026 | Entrada de 16-12-2026 (fixture sem imagem de verdade) precisa o comportamento real do modo gráfico do Robolectric (`LEGACY`, decodificação de verdade via `ImageIO`), confirmado por leitura de bytecode. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.20.0 | 17-12-2026 | Achado novo: fixture de `collection_purpose`/`retention_period` sempre no mesmo valor (corrigido). | Achado na revisão independente desta tarefa (`revisor-testes`), resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

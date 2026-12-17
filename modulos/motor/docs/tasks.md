@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.80.0 |
+| Versão | 0.82.0 |
 | Data | 16-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -47,31 +47,6 @@ Convenção dos códigos citados aqui:
 > mais rápido, é onde o trabalho recente se concentra); pendências do
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
-
-- [ ] **Escrever o teste do estado "Referência" (`SessionScreen.Reference`)
-      da tela de jogo, com o conteúdo real (imagem), não o texto
-      provisório de hoje.**
-
-      *Resumo simples:* essa tela ainda mostra um texto provisório (o
-      caminho do arquivo de imagem, como texto simples) em vez da
-      imagem de verdade — testar esse texto provisório não provaria
-      nenhum requisito real, só a montagem da frase.
-
-      *Detalhe técnico:* guardar o pacote de conteúdo importado já
-      está resolvido
-      ([decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>)),
-      então já existe, em disco, um `ContentPackageArchive` acessível
-      de onde carregar a imagem de verdade. A ligação de evento
-      selecionado/`SessionViewModel` que bloqueava esta pendência já
-      está resolvida (ver Resolvidas) — falta só `ReferenceContent`
-      (`SessionGameScreen.kt`) ler a imagem de verdade, em vez do texto
-      provisório. Sem essa parte, o teste de hoje só provaria a
-      interpolação de string, não o comportamento exigido por
-      `DA-RET-05` (documento 4, Projeto Arquitetônico: "mostra o marco
-      zero, o fotograma anterior, ou a última peça do evento
-      anterior"). Achado na revisão de PR (revisor-testes); investigação
-      completa em
-      [analysis.md](<analysis.md#2026-09-03-fundamentacao-em-documento-dos-quatro-pontos-do-revisor-testes>).
 
 - [ ] **Ligar a tela de Consentimento de verdade à finalidade
       (`collection_purpose`) e ao prazo (`retention_period`) reais da
@@ -872,6 +847,21 @@ Convenção dos códigos citados aqui:
       :app:assembleDebug`, `BUILD SUCCESSFUL` — um teste precisou ser
       ajustado por um limite de ferramenta já conhecido (PDF sob
       Robolectric, ver findings.md).
+- [x] **Escrever o teste do estado "Referência" (`SessionScreen.Reference`)
+      da tela de jogo, com o conteúdo real (imagem), não o texto
+      provisório de antes.** Resolvido — mecanismo completo em
+      [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>);
+      não repetido aqui. Achado no caminho: a fixture de teste do
+      pacote de conteúdo não tinha as imagens de verdade dentro do
+      `.zip`, corrigido — ver
+      [findings.md](<findings.md#2026-12-16-fixture-de-teste-do-pacote-de-conteudo-nao-tinha-imagem-de-verdade>).
+      Teste confere o pixel de verdade exibido na tela, não só a
+      presença de uma imagem qualquer — mecanismo de teste em
+      [pitfalls.md](<pitfalls.md#2026-12-16-captureimage-exige-graphicsmode-native>).
+      Testado ao vivo: `gradlew :app:testDebugUnitTest --tests
+      "org.nexo.motor.app.ui.SessionGameScreenTest"` e suíte completa
+      (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`),
+      `BUILD SUCCESSFUL`.
 
 ## Referências
 
@@ -1000,5 +990,7 @@ como mudança de conteúdo real. -->
 | 0.78.0 | 16-12-2026 | Pendência nova "Ligar o campo 'Buscar' da tela de Navegação à hierarquia real" acrescentada — decisions/0048 já citava essa pendência como registrada aqui, mas nunca tinha sido criada de fato. | Achado na revisão de PR (revisor-visao-de-conjunto) |
 | 0.79.0 | 16-12-2026 | Pendência "Ligar `SessionViewModel` de verdade..." resolvida — movida para Resolvidas. Pendências "Escrever o teste do estado Referência..." e "Ligar a tela de Consentimento..." perdem o bloqueio que citavam. Três pendências novas acrescentadas: "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real", "Ligar os botões de exportar/compartilhar da tela de Resultado" e "Escrever o teste instrumentado de 'sair'/'terminar sessão'...". | Resolução de [decisions/0049-unidade-do-campo-tempo-de-ociosidade.md](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>) |
 | 0.80.0 | 16-12-2026 | Item resolvido "Ligar `SessionViewModel` de verdade..." trimado — passa a apontar pra `architecture.md` em vez de repetir o mecanismo. Pendência nova acrescentada: "Decidir o que acontece quando um tema 'com ordem' não tem nenhum evento 'com ordem'...", achado real de pane em código já existente, revelado por esta tarefa. | Revisão independente dos arquivos desta tarefa |
+| 0.81.0 | 16-12-2026 | Pendência "Escrever o teste do estado Referência..." resolvida — movida para Resolvidas, ponteiro pra decisions/0050. | Resolução de [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.82.0 | 16-12-2026 | Item resolvido "Escrever o teste do estado Referência..." ganha ponteiro pra `pitfalls.md`, sobre o mecanismo do teste que confere o pixel decodificado. | Resolução de [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

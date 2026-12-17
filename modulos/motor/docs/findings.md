@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.17.0 |
+| Versão | 0.19.0 |
 | Data | 16-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -559,6 +559,33 @@ esse tema no meio do caminho (nem como ponto de entrada, nem como o último), o 
   esse tema como avulso, ou proteger `SessionScope.kt` com um valor de reserva) é escolha real
   entre alternativas, registrada como pendência em [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
 
+### <a id="2026-12-16-fixture-de-teste-do-pacote-de-conteudo-nao-tinha-imagem-de-verdade"></a>2026-12-16 — Fixture de teste do pacote de conteúdo não tinha as imagens de verdade dentro do `.zip`
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* o `.zip` de teste compartilhado entre `ImportPickedContentPackageTest` e
+`MotorAppTest` só tinha o `content.json` — nunca escrevia os arquivos `frame.png`/`zero.png` que o
+próprio manifesto de teste referencia. Isso nunca deu problema porque nada lia essas imagens de
+verdade; ao ligar a tela de Referência à imagem real (decisions/0050), quatro testes de
+`MotorAppTest.kt` passaram a falhar com `ContentPackageException` (imagem não encontrada no
+pacote).
+
+*Detalhe técnico:*
+- `contentPackageZip` (`app/src/test/.../ContentPackageTestFixtures.kt`): escrevia só a entrada
+  `content.json` no `ZipOutputStream`.
+- `contentPackageManifest`, no mesmo arquivo, já referenciava `"image": "frame.png"` em todo
+  fotograma e `"zero_mark": {"image": "zero.png"}` em todo evento — caminhos que `ContentPackageArchive.readImage`
+  (`core/content`) agora precisa resolver de verdade, porque `ReferenceContent`
+  (`SessionGameScreen.kt`) passou a chamar essa leitura em vez de só mostrar o caminho como texto.
+- Resolvido escrevendo também `frame.png` e `zero.png` no `.zip` de teste, com um PNG de um pixel
+  só (`Bitmap.createBitmap` + `compress`). O modo gráfico padrão deste módulo é `LEGACY` (nenhum
+  `@GraphicsMode(NATIVE)` nem `robolectric.properties` configurado) — mesmo nesse modo,
+  `ShadowBitmapFactory.decodeByteArray` decodifica de verdade os bytes recebidos, via
+  `javax.imageio.ImageIO`, devolvendo `null` se forem inválidos, nunca uma imagem de sucesso
+  falsa; confirmado por leitura direta do bytecode de `shadows-framework`/`robolectric` 4.16.1.
+  Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`, `BUILD
+  SUCCESSFUL`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -587,5 +614,7 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.15.0 | 14-12-2026 | Achado "Retomar uma sessão pausada também depende de `SessionConfiguration`, nunca persistida" acrescentado. | Pesquisa para resolução da pendência "Decidir onde o conteúdo importado fica guardado" |
 | 0.16.0 | 16-12-2026 | Quatro achados novos: unidade do campo "Tempo de ociosidade" nunca decidida (fechado por decisions/0049), leitura de peça ainda não chega no `SessionViewModel` real, botões de exportar/compartilhar do Resultado continuam sem ligação, e o limite do Robolectric com `PdfDocument` também bloqueia teste de integração de `MotorApp()`. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
 | 0.17.0 | 16-12-2026 | Dois achados novos: nome de arquivo do relatório reaproveitava a sanitização do pacote `.zip` (corrigido), e tema "com ordem" sem nenhum evento "com ordem" derruba `SessionScope.kt` (não corrigido, pendência nova). | Revisão independente dos arquivos desta tarefa |
+| 0.18.0 | 16-12-2026 | Achado novo: fixture de teste do pacote de conteúdo não tinha as imagens de verdade dentro do `.zip` (corrigido). | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
+| 0.19.0 | 16-12-2026 | Entrada de 16-12-2026 (fixture sem imagem de verdade) precisa o comportamento real do modo gráfico do Robolectric (`LEGACY`, decodificação de verdade via `ImageIO`), confirmado por leitura de bytecode. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

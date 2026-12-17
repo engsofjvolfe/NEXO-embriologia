@@ -1,7 +1,11 @@
 package org.nexo.motor.app.ui
 
+import android.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +19,8 @@ import org.nexo.motor.core.summary.AnsweredPosition
 import org.nexo.motor.core.summary.ChainSkipSynthesis
 import org.nexo.motor.core.summary.SkipMessage
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -34,6 +40,7 @@ class SessionGameScreenTest {
         onExitCancelled: () -> Unit = {},
         onExitConfirmed: () -> Unit = {},
         onPauseRequested: () -> Unit = {},
+        readFrameImage: (String) -> ByteArray = { ByteArray(0) },
     ) {
         composeTestRule.setContent {
             SessionGameScreen(
@@ -48,8 +55,41 @@ class SessionGameScreenTest {
                 onExitCancelled = onExitCancelled,
                 onExitConfirmed = onExitConfirmed,
                 onPauseRequested = onPauseRequested,
+                readFrameImage = readFrameImage,
             )
         }
+    }
+
+    // Modo gráfico nativo do Robolectric (padrão do módulo é LEGACY, sem pixel de verdade) --
+    // exigido só aqui, porque este teste confere o pixel de verdade exibido na tela
+    // (`captureToImage`), não só se um nó com a tag certa existe na árvore de semântica.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `Reference le a imagem de verdade a partir do caminho do fotograma, nunca o texto provisorio`() {
+        var requestedPath: String? = null
+        setContent(
+            screen = SessionScreen.Reference(referenceImage = "temas/evento/01.png"),
+            readFrameImage = { path ->
+                requestedPath = path
+                onePixelPngBytes(Color.RED)
+            },
+        )
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag(REFERENCE_IMAGE_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertEquals("temas/evento/01.png", requestedPath)
+        composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Referência: temas/evento/01.png").assertDoesNotExist()
+        // Prova o conteúdo de verdade, não só que "uma imagem qualquer" apareceu -- sem isto, uma
+        // implementação que decodificasse os bytes e descartasse o resultado (mostrando sempre uma
+        // imagem fixa) passaria pelas três asserções acima do mesmo jeito. Confere o pixel do
+        // centro, não do canto: a imagem de 1x1 pixel é esticada e centralizada pra caber na tela
+        // (ContentScale.Fit, padrão), então o canto pode cair fora da área esticada.
+        val pixelMap = composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).captureToImage().toPixelMap()
+        val decodedPixel = pixelMap[pixelMap.width / 2, pixelMap.height / 2]
+        assertEquals(androidx.compose.ui.graphics.Color(Color.RED), decodedPixel)
     }
 
     @Test

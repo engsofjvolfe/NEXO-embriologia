@@ -1,5 +1,8 @@
 package org.nexo.motor.app.ui
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -64,12 +67,33 @@ internal fun contentPackageManifest(
     """.trimIndent()
 }
 
+// `frame.png`/`zero.png` (nomes fixos já usados por contentPackageManifest, acima) precisam
+// existir de verdade dentro do pacote -- a tela de jogo passa a decodificar essa imagem de
+// verdade (decisions/0038, decisions/0050), não só ler o caminho como texto. `internal` (não
+// `private`) porque SessionGameScreenTest.kt também reaproveita esta função, em vez de manter
+// uma cópia própria -- a cor é parâmetro porque SessionGameScreenTest.kt precisa de uma cor
+// conhecida pra conferir o pixel de verdade exibido na tela, não só que "uma imagem" apareceu.
+internal fun onePixelPngBytes(color: Int = Color.BLACK): ByteArray {
+    val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    bitmap.setPixel(0, 0, color)
+    val output = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+    return output.toByteArray()
+}
+
 internal fun contentPackageZip(manifest: String): File {
     val file = File.createTempFile("pacote-de-conteudo-teste", ".zip")
     file.deleteOnExit()
+    val imageBytes = onePixelPngBytes()
     ZipOutputStream(file.outputStream()).use { zip ->
         zip.putNextEntry(ZipEntry("content.json"))
         zip.write(manifest.toByteArray())
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry("frame.png"))
+        zip.write(imageBytes)
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry("zero.png"))
+        zip.write(imageBytes)
         zip.closeEntry()
     }
     return file

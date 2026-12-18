@@ -1,15 +1,20 @@
 package org.nexo.motor.app
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import org.nexo.motor.app.connectivity.BleAccessoryService
+import org.nexo.motor.app.connectivity.ConnectionStateListener
 import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.RadioStateListener
 import org.nexo.motor.app.ui.MotorApp
@@ -21,7 +26,9 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
 
     private var nfcAdapter: NfcAdapter? = null
     var pieceReadListener: PieceReadListener? = null
+    var connectionStateListener: ConnectionStateListener? = null
     var radioStateListener: RadioStateListener? = null
+    private var bleAccessoryService: BleAccessoryService? = null
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -30,15 +37,53 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    // decisions/0052: vinculado só enquanto existe sessão em jogo -- decisions/0018 exige que
+    // esse Service só inicie depois da permissão de Bluetooth concedida, pedida nesse momento.
+    private val bleServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            val service = (binder as BleAccessoryService.LocalBinder).getService()
+            bleAccessoryService = service
+            applyListenersToBleService()
+            service.startScanAndConnect()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            bleAccessoryService = null
+        }
+    }
+
+    // Único lugar que entrega os três ouvintes atuais pro Service já vinculado -- só
+    // onServiceConnected chama isto hoje, porque onGameSessionActivated já grava os ouvintes
+    // antes de vincular o Service (o bindService que leva a essa chamada).
+    private fun applyListenersToBleService() {
+        bleAccessoryService?.apply {
+            setPieceReadListener(pieceReadListener)
+            setConnectionStateListener(connectionStateListener)
+            setRadioStateListener(radioStateListener)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
-        // MotorApp() é um navegador de demonstração entre as 7 telas escritas nesta tarefa --
-        // não é a navegação final do motor (ver comentário no topo de app/ui/MotorApp.kt e
-        // tasks.md, pendência sobre onde o conteúdo importado fica guardado no aparelho).
         setContent {
             NexoMotorTheme {
-                MotorApp()
+                MotorApp(
+                    onGameSessionActivated = { piece, connection, radio ->
+                        pieceReadListener = piece
+                        connectionStateListener = connection
+                        radioStateListener = radio
+                        bindService(Intent(this, BleAccessoryService::class.java), bleServiceConnection, BIND_AUTO_CREATE)
+                    },
+                    onGameSessionDeactivated = {
+                        bleAccessoryService?.disconnect()
+                        unbindService(bleServiceConnection)
+                        bleAccessoryService = null
+                        pieceReadListener = null
+                        connectionStateListener = null
+                        radioStateListener = null
+                    },
+                )
             }
         }
     }

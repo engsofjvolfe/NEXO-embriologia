@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.64.0 |
-| Data | 17-12-2026 |
+| Versão | 0.65.0 |
+| Data | 18-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -689,6 +689,15 @@ mesmo ciclo de vida do modo leitor, já que ler NFC só faz sentido com a
 e Bluetooth), com fonte oficial pra cada um:
 [decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>).
 
+`MainActivity` vincula o `BleAccessoryService` e chama
+`startScanAndConnect()`/`disconnect()` ao ativar/desativar uma sessão
+de jogo, nunca em `onStart`/`onStop` — motivo completo:
+[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
+Quem recebe os três ouvintes do `Service` vinculado (`PieceReadListener`,
+`ConnectionStateListener`, `RadioStateListener`) é o `SessionViewModel`
+da sessão em curso, via `MotorApp()` — mecanismo completo na seção
+["Ponto de entrada real (MotorApp)", abaixo](#ponto-de-entrada-real-motorapp).
+
 Ferramenta de teste: Robolectric + JUnit 4
 ([decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>)).
 
@@ -923,7 +932,8 @@ desse pixel (`captureToImage()`, exige `@GraphicsMode(NATIVE)` só nesse método
 *Em resumo:* separado da aparência (já decidida — ver acima), o mecanismo que
 liga a leitura de uma peça à lógica de sessão e ao que a tela mostra
 já está decidido e escrito — inclusive o conteúdo exato de cada
-situação que a tela precisa mostrar.
+situação que a tela precisa mostrar, e inclusive o fio que leva o
+aviso de peça lida (NFC ou Bluetooth) até a sessão em jogo de verdade.
 
 *Em detalhe técnico:*
 [decisions/0020](<../decisions/0020-ligacao-entre-leitura-de-peca-e-a-tela.md>)
@@ -935,7 +945,11 @@ substituí-la) continua gerenciando a leitura de NFC e a ligação com
 `BleAccessoryService`, só repassando cada aviso pro `ViewModel` por
 função direta, nunca por referência à tela ou ao `Service` — e expõe
 `uiState: StateFlow<SessionUiState>` (`app/ui/SessionUiState.kt`,
-formato fechado em decisions/0022). Internamente chama `session`,
+formato fechado em decisions/0022). O mecanismo concreto desse "repasse
+por função direta", dentro de `Compose` (a ferramenta de desenho de
+tela), ficou registrado separado, na seção
+["Ponto de entrada real (MotorApp)", abaixo](#ponto-de-entrada-real-motorapp) —
+ver [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>). Internamente chama `session`,
 `content` e `summary` pra transformar cada aviso, pulo, dica, sugestão
 de estudo ou continuação de evento num novo `SessionScreen`. Ações que
 a tela ainda vai disparar já têm método próprio no `ViewModel`
@@ -1094,10 +1108,14 @@ o estado real (`onScreenAcknowledged`/`onSkipRequested`/`onContinueRequested` ch
 em `SessionViewModel.kt`, cada um derivado do registro já acumulado, nunca um contador à parte —
 mesmo cuidado já tomado em `core/session.errorCount`). Unidade do campo "Tempo de ociosidade"
 (texto livre, nunca decidida antes): segundos, ver
-[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Duas lacunas novas,
-reveladas por esta ligação, ficam de fora de propósito — leitura de peça por NFC/Bluetooth ainda
-não chega no `ViewModel` real, e os botões de exportar/compartilhar do Resultado continuam sem
-ligação — ambas registradas em [findings.md](findings.md) e como pendência em [`tasks.md`](tasks.md).
+[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Uma lacuna nova,
+revelada por esta ligação, fica de fora de propósito — os botões de exportar/compartilhar do
+Resultado continuam sem ligação — registrada em [findings.md](findings.md) e como pendência em
+[`tasks.md`](tasks.md).
+
+`MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
+chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
+[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1328,5 +1346,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.62.0 | 16-12-2026 | Seção "Interface" ganha ponteiro pra ADR nova. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.63.0 | 16-12-2026 | Seção "Interface" precisa a exceção do teste do estado Referência (confere o pixel decodificado, não aparência visual) e aponta pro mecanismo desse teste em `pitfalls.md`. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.64.0 | 17-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `AppScreen.Consent` com texto fixo — resolvida: a tela passa a carregar a `ContentInstance` real, com o mecanismo exato apontado pra ADR nova. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
+| 0.65.0 | 18-12-2026 | Três seções ("Pacote `connectivity`", "Ligação com o núcleo do motor", "Ponto de entrada real (MotorApp)") ganham ponteiro pra ADR nova. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

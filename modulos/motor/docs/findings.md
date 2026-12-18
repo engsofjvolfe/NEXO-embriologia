@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.20.0 |
-| Data | 17-12-2026 |
+| Versão | 0.22.0 |
+| Data | 18-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -586,6 +586,43 @@ pacote).
   Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`, `BUILD
   SUCCESSFUL`.
 
+### <a id="2026-12-18-startscanandconnect-sem-checagem-de-permissao-de-bluetooth"></a>2026-12-18 — `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* chamar `startScanAndConnect()` sem a permissão de Bluetooth concedida (Android 12
+em diante) lança `SecurityException` — a função não checava isso antes de escanear.
+
+*Detalhe técnico:*
+- `BluetoothPermissions.kt` expõe `hasBluetoothPermissions(context)`; `startScanAndConnect()`
+  (`BleAccessoryService.kt`) não chamava essa função.
+- Resolvido: `startScanAndConnect()` passa a checar `hasBluetoothPermissions(this)` antes de
+  `scanner.startScan()`, devolvendo `false` sem permissão.
+- O pedido de permissão em si ([decisions/0018](<../decisions/0018-estrategia-de-permissao-de-bluetooth-e-nfc.md>))
+  continua sem código — pendência em `tasks.md`.
+
+### <a id="2026-12-18-comentario-de-mainactivity-ainda-chama-motorapp-de-navegador-de-demonstracao"></a>2026-12-18 — Comentário em `MainActivity.kt` ainda chama `MotorApp()` de "navegador de demonstração"
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* o comentário logo antes da chamada a `MotorApp()`, dentro de `MainActivity.kt`,
+ainda descreve ela como "um navegador de demonstração entre as 7 telas escritas nesta tarefa — não
+é a navegação final do motor", e aponta pra uma pendência (onde o conteúdo importado fica guardado)
+já resolvida há dias.
+
+*Detalhe técnico:*
+- `MainActivity.kt`, comentário imediatamente antes de `setContent { NexoMotorTheme { MotorApp() } }`.
+- [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>)
+  já registra `MotorApp()` como "ponto de entrada real das telas do motor", não demonstração, desde
+  a resolução de
+  [decisions/0040](<../decisions/0040-mecanismo-de-navegacao-entre-telas-do-motor.md>); a pendência
+  "onde o conteúdo importado fica guardado" citada no comentário foi resolvida em
+  [decisions/0046](<../decisions/0046-armazenamento-do-conteudo-importado.md>) (14-12-2026).
+- Comentário nunca atualizado nas tarefas seguintes (decisions/0046, 0048, 0049, 0051), que foram,
+  uma a uma, removendo exatamente as limitações que ele descreve.
+- Resolvido removendo o comentário, nesta mesma tarefa, ao editar `MainActivity.kt` por outro motivo
+  ([decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>)).
+
 ### <a id="2026-12-17-fixture-de-consentimento-nao-variava-finalidade-prazo"></a>2026-12-17 — Fixture de teste de `collection_purpose`/`retention_period` sempre no mesmo valor, teste da tela de Consentimento não provava a ligação real
 
 **Confirmado por:** leitura de código
@@ -641,5 +678,7 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.18.0 | 16-12-2026 | Achado novo: fixture de teste do pacote de conteúdo não tinha as imagens de verdade dentro do `.zip` (corrigido). | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.19.0 | 16-12-2026 | Entrada de 16-12-2026 (fixture sem imagem de verdade) precisa o comportamento real do modo gráfico do Robolectric (`LEGACY`, decodificação de verdade via `ImageIO`), confirmado por leitura de bytecode. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.20.0 | 17-12-2026 | Achado novo: fixture de `collection_purpose`/`retention_period` sempre no mesmo valor (corrigido). | Achado na revisão independente desta tarefa (`revisor-testes`), resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
+| 0.21.0 | 18-12-2026 | Achado novo: comentário de `MainActivity.kt` ainda chamava `MotorApp()` de navegador de demonstração (corrigido). | Achado durante a leitura de código pra resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.22.0 | 18-12-2026 | Achado novo: `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear (corrigido). | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

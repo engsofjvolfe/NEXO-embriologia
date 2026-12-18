@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.68.0 |
-| Data | 17-12-2026 |
+| Versão | 0.71.0 |
+| Data | 18-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -181,6 +181,9 @@
 - [decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) —
   forma como `AppScreen.Consent` carrega a instância real decidida,
   ligando a tela de Consentimento à finalidade e ao prazo reais.
+- [decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) —
+  como `MotorApp()` liga o rádio (NFC/Bluetooth) ao `SessionViewModel`
+  real decidido.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -268,5 +271,8 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.66.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de ajustes em pitfalls.md, findings.md e tasks.md desta mesma tarefa. | Fechamento da mesma tarefa |
 | 0.67.0 | 16-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de architecture.md, findings.md e tasks.md subirem de versão mais uma vez na mesma tarefa. | Fechamento da mesma tarefa |
 | 0.68.0 | 17-12-2026 | Acrescentado ponteiro para decisions/0051. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) — tela de Consentimento passa a mostrar a finalidade e o prazo reais da instância, com teste novo (fortalecido depois de achado de revisão em findings.md) e suíte completa rodada ao vivo |
+| 0.69.0 | 18-12-2026 | Acrescentado ponteiro para decisions/0052. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.70.0 | 18-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de architecture.md ser ajustado na mesma tarefa. | Fechamento da mesma tarefa |
+| 0.71.0 | 18-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de tasks.md ser ajustado na mesma tarefa. | Fechamento da mesma tarefa |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

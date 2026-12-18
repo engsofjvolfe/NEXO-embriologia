@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.84.0 |
-| Data | 17-12-2026 |
+| Versão | 0.85.0 |
+| Data | 18-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,16 +48,22 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel`
-      real — jogar com peça física continua impossível.**
+- [ ] **Escrever o pedido de permissão de Bluetooth em tempo de
+      execução, no momento de iniciar uma sessão.**
 
-      *Resumo simples:* mesmo com `SessionViewModel` sendo instanciado
-      de verdade, só os controles de tela (pular, continuar, sair,
-      pausar) funcionam de ponta a ponta hoje.
+      *Resumo simples:* `decisions/0018` já decidiu quando pedir essa
+      permissão (no momento de iniciar uma sessão) — nenhuma tela
+      ainda faz esse pedido de verdade pra pessoa.
 
       *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-16-leitura-de-peca-ainda-nao-chega-no-sessionviewmodel-real>).
-      Sem desenho ainda.
+      [findings.md](<findings.md#2026-12-18-startscanandconnect-sem-checagem-de-permissao-de-bluetooth>).
+      `BleAccessoryService.startScanAndConnect()` já checa
+      `hasBluetoothPermissions(this)` antes de escanear, sem travar o
+      aplicativo quando a permissão falta — mas, sem o pedido em si,
+      jogar por Bluetooth continua impossível em qualquer aparelho que
+      não já tenha concedido essa permissão por fora. Sem desenho
+      ainda de qual tela dispara o pedido nem do texto de
+      justificativa.
 
 - [ ] **Ligar os botões de exportar/compartilhar da tela de Resultado
       aos arquivos já escritos e testados — hoje não fazem nada.**
@@ -418,6 +424,21 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel`
+      real.** Resolvido — ver
+      [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
+      `MotorApp()` ganha dois parâmetros novos, ligados à existência de
+      `activeSession`; `MainActivity` vincula o `BleAccessoryService` e
+      repassa os três ouvintes só enquanto uma sessão existe. Dois
+      achados revelados no caminho (comentário desatualizado em
+      `MainActivity.kt`; `startScanAndConnect()` sem checagem de
+      permissão) — ver
+      [findings.md](<findings.md#2026-12-18-comentario-de-mainactivity-ainda-chama-motorapp-de-navegador-de-demonstracao>)
+      e
+      [findings.md](<findings.md#2026-12-18-startscanandconnect-sem-checagem-de-permissao-de-bluetooth>),
+      o segundo virando a pendência nova acima (pedido de permissão em
+      si, ainda sem código). Testado ao vivo: `gradlew :core:test
+      :app:testDebugUnitTest :app:assembleDebug`, `BUILD SUCCESSFUL`.
 - [x] **Ligar a tela de Consentimento de verdade à finalidade
       (`collection_purpose`) e ao prazo (`retention_period`) reais da
       instância carregada.** Resolvido — ver
@@ -1003,5 +1024,6 @@ como mudança de conteúdo real. -->
 | 0.82.0 | 16-12-2026 | Item resolvido "Escrever o teste do estado Referência..." ganha ponteiro pra `pitfalls.md`, sobre o mecanismo do teste que confere o pixel decodificado. | Resolução de [decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.83.0 | 17-12-2026 | Pendência "Ligar a tela de Consentimento de verdade..." resolvida — movida para Resolvidas. | Resolução de [decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.84.0 | 17-12-2026 | Pendência nova: `architecture.md` cita "cinco funções" em `ConteudoInicial.kt`, número já incorreto (hoje é uma). | Achados na revisão de PR (revisor-visao-de-conjunto, revisor-referencias-cruzadas) |
+| 0.85.0 | 18-12-2026 | Pendência "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real" resolvida — movida para Resolvidas. Pendência nova "Escrever o pedido de permissão de Bluetooth em tempo de execução" acrescentada em seu lugar. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

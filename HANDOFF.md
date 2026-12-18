@@ -182,6 +182,10 @@
 - Tela de Consentimento do motor mostrando a finalidade e o prazo
   reais da instância, em vez do texto de exemplo fixo — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Leitura de peça física (NFC ou Bluetooth) do motor ligada de verdade
+  à sessão em jogo — jogar com peça física deixa de ser impossível,
+  salvo o pedido de permissão de Bluetooth em si, ainda pendente — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

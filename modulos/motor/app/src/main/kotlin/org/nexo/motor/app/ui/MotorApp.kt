@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
+import org.nexo.motor.app.connectivity.ConnectionStateListener
+import org.nexo.motor.app.connectivity.PieceReadListener
+import org.nexo.motor.app.connectivity.RadioStateListener
 import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
@@ -136,7 +140,10 @@ private fun pausedSessionFile(context: Context): File =
     File(context.filesDir, PAUSED_SESSION_FILE_NAME)
 
 @Composable
-fun MotorApp() {
+fun MotorApp(
+    onGameSessionActivated: (PieceReadListener, ConnectionStateListener, RadioStateListener) -> Unit = { _, _, _ -> },
+    onGameSessionDeactivated: () -> Unit = {},
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var current by remember {
@@ -163,6 +170,20 @@ fun MotorApp() {
     val importDocumentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             importResult = importPickedContentPackage(context, uri)
+        }
+    }
+
+    // decisions/0052: enquanto activeSession existir, o SessionViewModel (já implementa as três
+    // interfaces) é quem recebe cada aviso de peça lida/estado de conexão/rádio -- troca de sessão
+    // ou saída da tela de jogo (ambas mudam ou zeram activeSession) sempre passam por onDispose
+    // antes de um onGameSessionActivated novo, nunca os dois ouvintes ativos ao mesmo tempo.
+    DisposableEffect(activeSession) {
+        val session = activeSession
+        if (session != null) {
+            onGameSessionActivated(session.viewModel, session.viewModel, session.viewModel)
+        }
+        onDispose {
+            if (session != null) onGameSessionDeactivated()
         }
     }
 

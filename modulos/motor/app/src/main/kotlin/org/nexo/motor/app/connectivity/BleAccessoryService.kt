@@ -85,7 +85,11 @@ class BleAccessoryService : Service() {
 
     fun currentConnectionState(): ConnectionState = connectionState
 
+    // decisions/0052: hasBluetoothPermissions (mesmo pacote) nunca tinha chamador antes desta
+    // tarefa -- sem esta checagem, scanner.startScan() lança SecurityException sem a permissão de
+    // risco concedida (Android 12 em diante); ver findings.md.
     fun startScanAndConnect(): Boolean {
+        if (!hasBluetoothPermissions(this)) return false
         val manager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter ?: return false
         if (!adapter.isEnabled) {

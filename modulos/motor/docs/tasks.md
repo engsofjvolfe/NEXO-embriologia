@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.87.0 |
-| Data | 18-12-2026 |
+| Versão | 0.88.0 |
+| Data | 19-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -47,15 +47,6 @@ Convenção dos códigos citados aqui:
 > mais rápido, é onde o trabalho recente se concentra); pendências do
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
-
-- [ ] **Ligar os botões de exportar/compartilhar da tela de Resultado
-      aos arquivos já escritos e testados — hoje não fazem nada.**
-
-      *Resumo simples:* "Exportar CSV", "Exportar PDF" e "Compartilhar"
-      continuam sem efeito nenhum ao tocar.
-
-      *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-16-botoes-de-exportar-compartilhar-do-resultado-continuam-sem-ligacao>).
 
 - [ ] **Escrever o teste instrumentado de "sair"/"terminar sessão" até
       chegar na tela de Resultado, pelo `MotorApp()` real.**
@@ -907,6 +898,20 @@ Convenção dos códigos citados aqui:
       "org.nexo.motor.app.ui.SessionGameScreenTest"` e suíte completa
       (`gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`),
       `BUILD SUCCESSFUL`.
+- [x] **Ligar os botões de exportar/compartilhar da tela de Resultado
+      aos arquivos já escritos e testados.** Resolvido — ver
+      [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>).
+      "Exportar CSV"/"Exportar PDF" viram um botão único, "Exportar",
+      que abre uma janela própria do aplicativo pra escolher o
+      formato; nenhum arquivo é escrito sozinho ao terminar a sessão —
+      só quando a pessoa confirma a escolha ou toca "Compartilhar".
+      Essa mesma tarefa corrigiu uma premissa de
+      [decisions/0019](<../decisions/0019-mecanismo-de-geracao-guarda-e-compartilhamento-do-relatorio.md>)
+      que nunca tinha sido pesada como escolha real (escrita
+      automática, sem a pessoa pedir) — ver
+      [analysis.md](<analysis.md#2026-12-19-revisao-da-escrita-automatica-do-relatorio-sem-acao-da-pessoa>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug`, `BUILD SUCCESSFUL`.
 
 ## Referências
 
@@ -1042,5 +1047,6 @@ como mudança de conteúdo real. -->
 | 0.85.0 | 18-12-2026 | Pendência "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real" resolvida — movida para Resolvidas. Pendência nova "Escrever o pedido de permissão de Bluetooth em tempo de execução" acrescentada em seu lugar. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.86.0 | 18-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" ganha ponteiro pra ADR nova — mecanismo decidido, texto "sem desenho ainda" removido; falta só a escrita do código. | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 | 0.87.0 | 19-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" resolvida — movida para Resolvidas, com os testes novos e a armadilha de ferramenta encontrada no caminho. | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
+| 0.88.0 | 19-12-2026 | Pendência "Ligar os botões de exportar/compartilhar da tela de Resultado" resolvida — movida para Resolvidas. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.22.0 |
-| Data | 18-12-2026 |
+| Versão | 0.23.0 |
+| Data | 19-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -647,6 +647,32 @@ devolvesse sempre a mesma frase fixa, os dois testes passariam do mesmo jeito.
   do pacote com valores diferentes do padrão, provando de verdade que o texto muda com o dado real
   — ver [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>).
 
+### <a id="2026-12-19-botoes-de-exportar-compartilhar-ganham-ligacao-real-sem-escrita-automatica"></a>2026-12-19 — Botões de exportar/compartilhar ganham ligação real, sem nenhuma escrita automática
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* a lacuna registrada em
+[2026-12-16](<#2026-12-16-botoes-de-exportar-compartilhar-do-resultado-continuam-sem-ligacao>)
+está fechada, mas não do jeito que a entrada original presumia — a correção também revelou que o
+próprio mecanismo de geração automática do relatório, já escrito antes desta tarefa, nunca tinha
+sido pesado como escolha real entre alternativas.
+
+*Detalhe técnico:*
+- `MotorApp.kt`: `onExitConfirmed` deixa de escrever o arquivo de verdade no momento em que a
+  sessão termina — passa só a guardar o conteúdo já montado (`pendingReport`, em memória) até a
+  pessoa tocar em algo na tela de Resultado.
+- `ResultScreen.kt`: os dois botões "Exportar CSV"/"Exportar PDF" viram um botão único,
+  "Exportar", que abre uma janela própria do aplicativo (nunca a tela de "salvar arquivo" do
+  Android) com a escolha de formato; "Compartilhar" continua separado, sem mudança.
+- Raciocínio completo, incluindo duas tentativas de pesquisa que partiram da resposta errada antes
+  de chegar na correta, em
+  [analysis.md#2026-12-19-revisao-da-escrita-automatica-do-relatorio-sem-acao-da-pessoa](<analysis.md#2026-12-19-revisao-da-escrita-automatica-do-relatorio-sem-acao-da-pessoa>);
+  decisão completa em
+  [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>), que
+  também corrige, via nota de acompanhamento, a premissa de
+  [decisions/0019](<../decisions/0019-mecanismo-de-geracao-guarda-e-compartilhamento-do-relatorio.md>)
+  sobre escrita automática nunca ter sido uma escolha real.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -680,5 +706,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.20.0 | 17-12-2026 | Achado novo: fixture de `collection_purpose`/`retention_period` sempre no mesmo valor (corrigido). | Achado na revisão independente desta tarefa (`revisor-testes`), resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.21.0 | 18-12-2026 | Achado novo: comentário de `MainActivity.kt` ainda chamava `MotorApp()` de navegador de demonstração (corrigido). | Achado durante a leitura de código pra resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.22.0 | 18-12-2026 | Achado novo: `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear (corrigido). | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.23.0 | 19-12-2026 | Achado novo: botões de exportar/compartilhar ganham ligação real, sem escrita automática, fechando a lacuna registrada em 16-12-2026. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

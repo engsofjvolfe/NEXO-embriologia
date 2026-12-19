@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.71.0 |
+| Versão | 0.73.0 |
 | Data | 18-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -184,6 +184,9 @@
 - [decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) —
   como `MotorApp()` liga o rádio (NFC/Bluetooth) ao `SessionViewModel`
   real decidido.
+- [decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) —
+  mecanismo do pedido de permissão de Bluetooth em tempo de execução
+  decidido, com fonte oficial.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -274,5 +277,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.69.0 | 18-12-2026 | Acrescentado ponteiro para decisions/0052. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.70.0 | 18-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de architecture.md ser ajustado na mesma tarefa. | Fechamento da mesma tarefa |
 | 0.71.0 | 18-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de tasks.md ser ajustado na mesma tarefa. | Fechamento da mesma tarefa |
+| 0.72.0 | 18-12-2026 | Acrescentado ponteiro para decisions/0053. | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) — mecanismo do pedido de permissão de Bluetooth decidido (pesquisa em fonte oficial); escrita do código em si segue como pendência própria |
+| 0.73.0 | 19-12-2026 | Nenhum ponteiro novo (`decisions/0053`, `MotorApp.kt`, `SessionGameScreen.kt`, `pitfalls.md` e `tasks.md` já citados). | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) — pedido de permissão de Bluetooth escrito, com testes novos; suíte completa rodada ao vivo (`BUILD SUCCESSFUL`, com recompilação forçada) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -1,8 +1,10 @@
 package org.nexo.motor.app.ui
 
+import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,21 +16,28 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.saveSessionState
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class MotorAppTest {
 
+    // createAndroidComposeRule (em vez de createComposeRule) só pra expor composeTestRule.activity
+    // -- necessário pra simular o retorno do pedido de permissão via ShadowActivity
+    // (decisions0053, abaixo); mesmo host (ComponentActivity), nenhuma mudança de comportamento
+    // nos testes já existentes.
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     // O arquivo do DataStore da escolha de consentimento lembrada sobrevive de um método de teste
     // pro outro dentro da mesma sandbox do Robolectric (mesma armadilha já documentada em
@@ -37,6 +46,16 @@ class MotorAppTest {
     @Before
     fun limparEscolhaDeConsentimentoLembrada() = runBlocking {
         saveConsentChoice(RuntimeEnvironment.getApplication(), null)
+    }
+
+    // Mesma armadilha da escolha de consentimento, acima, só que com a concessão de permissão de
+    // Bluetooth (shadowOf(application).grantPermissions, usado por alguns testes decisions0053):
+    // sobrevive de um método de teste pro outro dentro da mesma sandbox do Robolectric. Sem este
+    // reset, a ordem de execução decide se hasBluetoothPermissions() já começa concedida ou não,
+    // quebrando testes que dependem de começar sem permissão.
+    @Before
+    fun negarPermissaoDeBluetoothPorPadrao() {
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(*requiredBluetoothPermissions())
     }
 
     // decisions/0048: a lista de Navegação lê `listStoredContentInstances` de verdade -- os testes
@@ -329,5 +348,161 @@ class MotorAppTest {
         composeTestRule.onNodeWithText("Li e concordo").assertIsDisplayed()
         composeTestRule.onNodeWithText("pesquisa de uso de peças físicas Os dados que identificam quem joga ficam guardados por 6 meses.")
             .assertIsDisplayed()
+    }
+
+    // decisions/0053: permissão já concedida (grantPermissions simula isso sob Robolectric, mesmo
+    // padrão já usado em BleAccessoryServiceTest.kt) -- onGameSessionActivated chama direto, sem
+    // pedir nada de novo.
+    @Test
+    fun `decisions0053 - permissao de Bluetooth ja concedida ativa a sessao real ao entrar na tela de jogo`() {
+        pausedSessionFile().delete()
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
+        var activated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.waitForIdle()
+
+        assertTrue(activated)
+    }
+
+    // Sem permissão e sem recusa anterior (shouldShowBluetoothPermissionRationale padrão, que
+    // devolve falso): dispara o pedido do sistema direto, sem explicação -- não ativa a sessão
+    // (ninguém respondeu ao pedido ainda) nem mostra o aviso (ele só aparece depois de uma recusa).
+    // Confere também que o pedido real foi mesmo disparado (lastRequestedPermission, via
+    // ShadowActivity) -- sem essa checagem, um "else" vazio (bug: nenhum pedido disparado) passaria
+    // pelas mesmas duas asserções abaixo.
+    @Test
+    fun `decisions0053 - sem permissao e sem recusa anterior, nao ativa a sessao nem mostra aviso`() {
+        pausedSessionFile().delete()
+        var activated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.waitForIdle()
+
+        assertFalse(activated)
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertDoesNotExist()
+        assertEquals(
+            requiredBluetoothPermissions().toList(),
+            shadowOf(composeTestRule.activity).lastRequestedPermission?.requestedPermissions?.toList(),
+        )
+    }
+
+    // Sem permissão e com recusa anterior (shouldShowBluetoothPermissionRationale = { true }) --
+    // o aviso aparece de verdade dentro do MotorApp() real, não só isolado em SessionGameScreenTest.
+    @Test
+    fun `decisions0053 - sem permissao e com recusa anterior, MotorApp mostra o aviso na tela de jogo`() {
+        pausedSessionFile().delete()
+        var activated = false
+
+        composeTestRule.setContent {
+            MotorApp(
+                onGameSessionActivated = { _, _, _ -> activated = true },
+                shouldShowBluetoothPermissionRationale = { true },
+            )
+        }
+        abrirConfiguracaoEIniciarSessao()
+
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertIsDisplayed()
+        assertFalse(activated)
+    }
+
+    // Resultado do pedido (decisions/0053, Decisão, ponto 3, último item) -- até aqui nenhum teste
+    // simulava o retorno do próprio pedido do sistema, só os três estados de antes dele. Devolvido
+    // via ShadowActivity.onRequestPermissionsResult, que a ActivityResultRegistry real (hospedada
+    // pela própria ComponentActivity) encaminha pro callback de bluetoothPermissionLauncher.
+    @Test
+    fun `decisions0053 - resultado do pedido concedido ativa a sessao`() {
+        pausedSessionFile().delete()
+        var activated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        responderPedidoDePermissaoDeBluetooth(concedida = true)
+
+        assertTrue(activated)
+    }
+
+    @Test
+    fun `decisions0053 - resultado do pedido recusado nao ativa a sessao`() {
+        pausedSessionFile().delete()
+        var activated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        responderPedidoDePermissaoDeBluetooth(concedida = false)
+
+        assertFalse(activated)
+    }
+
+    private fun responderPedidoDePermissaoDeBluetooth(concedida: Boolean) {
+        // DisposableEffect(activeSession) (MotorApp.kt), que dispara o pedido, só termina de rodar
+        // depois de um ciclo de recomposição a mais do que o próprio clique em "Continuar" -- sem
+        // este waitForIdle(), lastRequestedPermission ainda lê null (achado ao escrever este teste).
+        composeTestRule.waitForIdle()
+        val lastRequest = checkNotNull(shadowOf(composeTestRule.activity).lastRequestedPermission)
+        val grantResult = if (concedida) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+        composeTestRule.activity.onRequestPermissionsResult(
+            lastRequest.requestCode,
+            lastRequest.requestedPermissions,
+            IntArray(lastRequest.requestedPermissions.size) { grantResult },
+        )
+        composeTestRule.waitForIdle()
+    }
+
+    // Guarda activatedSession (MotorApp.kt): sem ela, trocar de sessão antes de o pedido de
+    // permissão responder chamaria onGameSessionDeactivated numa sessão que nunca chegou a chamar
+    // onGameSessionActivated -- MainActivity nunca teria chamado bindService, então unbindService
+    // (dentro de onGameSessionDeactivated) derrubaria o aplicativo de verdade. Pausar e sair da
+    // sessão pausada (em vez de confirmar a saída de dentro do jogo) evita a escrita do relatório
+    // em PDF, que Robolectric não simula (mesmo limite de findings.md#2026-12-16, tasks.md).
+    @Test
+    fun `decisions0053 - trocar de sessao com permissao pendente nao chama onGameSessionDeactivated`() {
+        pausedSessionFile().delete()
+        var deactivated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionDeactivated = { deactivated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        pausarESairParaNavegacao()
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.waitForIdle()
+
+        assertFalse(deactivated)
+    }
+
+    // Contraste da guarda acima: sessão já ativada (permissão concedida) chama
+    // onGameSessionDeactivated de verdade ao trocar de sessão -- sem este teste, o teste da guarda
+    // seria vácuo (nunca provaria que onGameSessionDeactivated é chamado em algum caso real).
+    @Test
+    fun `decisions0053 - trocar de sessao ja ativada chama onGameSessionDeactivated`() {
+        pausedSessionFile().delete()
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
+        var deactivated = false
+
+        composeTestRule.setContent {
+            MotorApp(onGameSessionDeactivated = { deactivated = true })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        pausarESairParaNavegacao()
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.waitForIdle()
+
+        assertTrue(deactivated)
+    }
+
+    private fun pausarESairParaNavegacao() {
+        composeTestRule.onNodeWithContentDescription("Pausar").performClick()
+        composeTestRule.onNodeWithText("Sair da sessão").performClick()
     }
 }

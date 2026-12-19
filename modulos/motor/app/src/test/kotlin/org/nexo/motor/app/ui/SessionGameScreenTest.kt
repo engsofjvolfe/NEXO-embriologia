@@ -41,6 +41,8 @@ class SessionGameScreenTest {
         onExitConfirmed: () -> Unit = {},
         onPauseRequested: () -> Unit = {},
         readFrameImage: (String) -> ByteArray = { ByteArray(0) },
+        bluetoothPermissionRationaleVisible: Boolean = false,
+        onRequestBluetoothPermission: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             SessionGameScreen(
@@ -56,6 +58,8 @@ class SessionGameScreenTest {
                 onExitConfirmed = onExitConfirmed,
                 onPauseRequested = onPauseRequested,
                 readFrameImage = readFrameImage,
+                bluetoothPermissionRationaleVisible = bluetoothPermissionRationaleVisible,
+                onRequestBluetoothPermission = onRequestBluetoothPermission,
             )
         }
     }
@@ -418,5 +422,58 @@ class SessionGameScreenTest {
 
         composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
         assertTrue(confirmed)
+    }
+
+    // decisions/0053: o aviso é independente do estado da sessão em tela -- aqui provado em
+    // AwaitingAttempt; o teste seguinte prova o mesmo aviso também aparecendo em EventSummary,
+    // um estado totalmente diferente, confirmando que não é um comportamento específico de um
+    // SessionScreen só.
+    @Test
+    fun `decisions0053 - aviso de permissao de Bluetooth aparece em AwaitingAttempt quando visivel`() {
+        setContent(
+            screen = SessionScreen.AwaitingAttempt(connectionState = null),
+            bluetoothPermissionRationaleVisible = true,
+        )
+
+        composeTestRule.onNodeWithText(
+            "O NEXO usa Bluetooth só pra se conectar ao acessório físico de leitura de peças, se " +
+                "você preferir ele em vez da antena do próprio celular. Recusando, continua dando " +
+                "pra jogar normalmente, lendo a peça direto pelo celular.",
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertIsDisplayed()
+    }
+
+    @Test
+    fun `decisions0053 - aviso de permissao de Bluetooth tambem aparece em EventSummary, independente do estado da sessao`() {
+        setContent(
+            screen = SessionScreen.EventSummary(synthesis = "Síntese do evento.", hasNextEvent = false, chainSynthesis = null),
+            bluetoothPermissionRationaleVisible = true,
+        )
+
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertIsDisplayed()
+    }
+
+    @Test
+    fun `decisions0053 - sem necessidade de explicacao, nenhum aviso de permissao de Bluetooth aparece`() {
+        setContent(
+            screen = SessionScreen.AwaitingAttempt(connectionState = null),
+            bluetoothPermissionRationaleVisible = false,
+        )
+
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertDoesNotExist()
+    }
+
+    @Test
+    fun `decisions0053 - tocar em Permitir Bluetooth chama onRequestBluetoothPermission`() {
+        var requested = false
+        setContent(
+            screen = SessionScreen.AwaitingAttempt(connectionState = null),
+            bluetoothPermissionRationaleVisible = true,
+            onRequestBluetoothPermission = { requested = true },
+        )
+
+        composeTestRule.onNodeWithText("Permitir Bluetooth").performClick()
+
+        assertTrue(requested)
     }
 }

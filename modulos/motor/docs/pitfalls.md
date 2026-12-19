@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Pitfalls |
-| Versão | 0.15.0 |
+| Versão | 0.16.0 |
 | Data | 16-12-2026 |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
@@ -345,6 +345,29 @@ classe) — o resto da suíte continua em `LEGACY`, sem mudança de comportament
 — esticado por `ContentScale.Fit` (padrão) pra caber na tela: conferir o pixel do centro da imagem
 capturada, não do canto, evita cair numa faixa de letterboxing vazia.
 
+### <a id="2026-12-19-gradle-up-to-date-nao-confiavel-nesta-maquina"></a>2026-12-19 — A checagem "já está atualizado" do Gradle não é confiável nesta máquina, mesmo logo depois de editar um arquivo
+
+*Resumo simples:* nesta máquina, o Gradle às vezes decide não recompilar um arquivo que acabou de
+ser editado, rodando o teste contra o código de antes da edição -- sem aviso nenhum de que isso
+aconteceu, parecendo (de forma enganosa) que o teste passou ou falhou contra o código novo, quando
+na verdade rodou contra o antigo.
+
+*Detalhe técnico:* confirmado ao vivo, por repetição: depois de editar `MotorApp.kt` (acrescentando
+`println` de diagnóstico), rodar `gradlew :app:testDebugUnitTest --tests "..."` mostrou
+`:app:compileDebugKotlin UP-TO-DATE` e o `println` novo nunca apareceu no `system-out` do relatório
+de teste -- o teste rodou contra o `.class` de antes da edição. Rodando o mesmo comando de novo,
+sem mudar mais nada, o `println` apareceu. O próprio Gradle já avisa a causa provável, num aviso
+que aparece em quase toda build nesta máquina: "Some of the file system contents retained in the
+virtual file system are on file systems that Gradle doesn't support watching" -- o diretório do
+projeto fica numa montagem (`~/discos`, fora do disco local de verdade), e o mecanismo de
+observação de arquivos que o Gradle usa pra saber "isso mudou, recompile" não funciona nela.
+Correção: sempre que o resultado de um teste for decisivo pra uma decisão (confirmar que uma
+correção funcionou, investigar por que algo falha), rodar com `--rerun-tasks` (ou qualquer outro
+jeito de forçar recompilação de verdade), nunca confiar num `UP-TO-DATE` que não bateria com uma
+edição que acabou de acontecer. Sem isso, um diagnóstico inteiro pode ser feito em cima de bytecode
+velho, parecendo um bug de lógica que na verdade nunca existiu -- foi exatamente o que aconteceu ao
+investigar [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
+
 ## Referências
 
 Fontes citadas nas armadilhas acima, no formato definido pela norma
@@ -387,5 +410,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.13.0 | 15-12-2026 | Acrescentada a armadilha de `gradlew` chegar sem permissão de execução numa worktree nova, nesta máquina Linux. | Achado ao rodar o teste de `NavigationHierarchy.kt` numa worktree recém-criada |
 | 0.14.0 | 16-12-2026 | Armadilha de 15-12-2026 (`gradlew` sem permissão de execução) passa a citar a armadilha irmã de 15-08-2026 (`local.properties`) por link markdown, em vez de só prosa solta. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.15.0 | 16-12-2026 | Acrescentada a armadilha de `captureToImage()` exigir `@GraphicsMode(NATIVE)`, nunca disponível no modo padrão (`LEGACY`) deste módulo. | Achado ao fortalecer o teste do estado "Referência" pra conferir o pixel de verdade exibido na tela |
+| 0.16.0 | 19-12-2026 | Acrescentada a armadilha da checagem "já está atualizado" do Gradle não ser confiável nesta máquina, rodando teste contra bytecode velho sem avisar. | Achado durante a investigação de uma falha de teste de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) que, na verdade, nunca existiu |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

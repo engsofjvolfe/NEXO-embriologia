@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.85.0 |
+| Versão | 0.87.0 |
 | Data | 18-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -47,23 +47,6 @@ Convenção dos códigos citados aqui:
 > mais rápido, é onde o trabalho recente se concentra); pendências do
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
-
-- [ ] **Escrever o pedido de permissão de Bluetooth em tempo de
-      execução, no momento de iniciar uma sessão.**
-
-      *Resumo simples:* `decisions/0018` já decidiu quando pedir essa
-      permissão (no momento de iniciar uma sessão) — nenhuma tela
-      ainda faz esse pedido de verdade pra pessoa.
-
-      *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-18-startscanandconnect-sem-checagem-de-permissao-de-bluetooth>).
-      `BleAccessoryService.startScanAndConnect()` já checa
-      `hasBluetoothPermissions(this)` antes de escanear, sem travar o
-      aplicativo quando a permissão falta — mas, sem o pedido em si,
-      jogar por Bluetooth continua impossível em qualquer aparelho que
-      não já tenha concedido essa permissão por fora. Sem desenho
-      ainda de qual tela dispara o pedido nem do texto de
-      justificativa.
 
 - [ ] **Ligar os botões de exportar/compartilhar da tela de Resultado
       aos arquivos já escritos e testados — hoje não fazem nada.**
@@ -424,6 +407,38 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Escrever o pedido de permissão de Bluetooth em tempo de
+      execução, no momento de iniciar uma sessão.** Resolvido — ver
+      [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
+      O aviso de explicação mora numa camada própria de
+      `SessionGameScreen`, independente de qual `SessionScreen` está
+      em tela, nunca amarrado a `SessionScreen.AwaitingAttempt`.
+      `MotorApp()` ganha o terceiro parâmetro
+      (`shouldShowBluetoothPermissionRationale`); `MainActivity`
+      entrega a versão real, via `shouldShowRequestPermissionRationale`
+      do próprio Android. A guarda `activatedSession` só chama
+      `onGameSessionDeactivated` quando a sessão descartada de fato
+      tinha sido ativada (`session != null`, checado antes da
+      comparação de referência) — nunca em cima de duas sessões nulas
+      coincidindo, caso da própria primeira composição, antes de
+      qualquer sessão existir. Sete testes novos em `MotorAppTest.kt`
+      (permissão já concedida ativa direto; sem permissão e sem recusa
+      anterior, pede direto sem aviso, com o pedido real conferido via
+      `ShadowActivity`; sem permissão e com recusa anterior, mostra o
+      aviso; resultado do próprio pedido — concedido ativa, recusado
+      não ativa, simulados via `onRequestPermissionsResult`; trocar de
+      sessão com o pedido ainda pendente não chama
+      `onGameSessionDeactivated`, e o contraste — sessão já ativada
+      chama de verdade) e quatro em `SessionGameScreenTest.kt` (aviso
+      aparece em `AwaitingAttempt` e em `EventSummary`, independente do
+      estado; não aparece quando não deveria; botão chama o pedido).
+      Armadilha de ferramenta encontrada e registrada no caminho
+      (checagem "já está atualizado" do Gradle não confiável nesta
+      máquina) — ver
+      [pitfalls.md](<pitfalls.md#2026-12-19-gradle-up-to-date-nao-confiavel-nesta-maquina>).
+      Testado ao vivo, com recompilação forçada pra garantir resultado
+      de verdade: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug --rerun-tasks`, `BUILD SUCCESSFUL`.
 - [x] **Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel`
       real.** Resolvido — ver
       [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
@@ -1025,5 +1040,7 @@ como mudança de conteúdo real. -->
 | 0.83.0 | 17-12-2026 | Pendência "Ligar a tela de Consentimento de verdade..." resolvida — movida para Resolvidas. | Resolução de [decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.84.0 | 17-12-2026 | Pendência nova: `architecture.md` cita "cinco funções" em `ConteudoInicial.kt`, número já incorreto (hoje é uma). | Achados na revisão de PR (revisor-visao-de-conjunto, revisor-referencias-cruzadas) |
 | 0.85.0 | 18-12-2026 | Pendência "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real" resolvida — movida para Resolvidas. Pendência nova "Escrever o pedido de permissão de Bluetooth em tempo de execução" acrescentada em seu lugar. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.86.0 | 18-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" ganha ponteiro pra ADR nova — mecanismo decidido, texto "sem desenho ainda" removido; falta só a escrita do código. | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
+| 0.87.0 | 19-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" resolvida — movida para Resolvidas, com os testes novos e a armadilha de ferramenta encontrada no caminho. | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

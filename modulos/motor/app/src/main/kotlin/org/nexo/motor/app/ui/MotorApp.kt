@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 import org.nexo.motor.app.connectivity.ConnectionStateListener
 import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.RadioStateListener
+import org.nexo.motor.app.connectivity.hasBluetoothPermissions
+import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
@@ -143,6 +145,7 @@ private fun pausedSessionFile(context: Context): File =
 fun MotorApp(
     onGameSessionActivated: (PieceReadListener, ConnectionStateListener, RadioStateListener) -> Unit = { _, _, _ -> },
     onGameSessionDeactivated: () -> Unit = {},
+    shouldShowBluetoothPermissionRationale: () -> Boolean = { false },
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -177,13 +180,50 @@ fun MotorApp(
     // interfaces) é quem recebe cada aviso de peça lida/estado de conexão/rádio -- troca de sessão
     // ou saída da tela de jogo (ambas mudam ou zeram activeSession) sempre passam por onDispose
     // antes de um onGameSessionActivated novo, nunca os dois ouvintes ativos ao mesmo tempo.
+    //
+    // decisions/0053: onGameSessionActivated só é chamado depois que a permissão de Bluetooth já
+    // está concedida -- faltando ela, dispara o pedido direto (primeira vez) ou mostra a
+    // explicação antes (depois de uma recusa anterior, shouldShowBluetoothPermissionRationale).
+    // activatedSession guarda qual sessão de fato chegou a chamar onGameSessionActivated, pra
+    // onDispose nunca chamar onGameSessionDeactivated numa sessão cuja ativação ficou pendente --
+    // sem onGameSessionActivated, MainActivity nunca chamou bindService, então desvincular
+    // (unbindService, dentro de onGameSessionDeactivated) derrubaria o aplicativo de verdade.
+    var activatedSession by remember { mutableStateOf<ActiveSession?>(null) }
+    var bluetoothPermissionRationaleVisible by remember { mutableStateOf(false) }
+
+    fun activateGameSession(session: ActiveSession) {
+        onGameSessionActivated(session.viewModel, session.viewModel, session.viewModel)
+        activatedSession = session
+        bluetoothPermissionRationaleVisible = false
+    }
+
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        val session = activeSession
+        if (session != null && results.values.all { it }) {
+            activateGameSession(session)
+        }
+    }
+
     DisposableEffect(activeSession) {
         val session = activeSession
-        if (session != null) {
-            onGameSessionActivated(session.viewModel, session.viewModel, session.viewModel)
+        when {
+            session == null -> Unit
+            hasBluetoothPermissions(context) -> activateGameSession(session)
+            shouldShowBluetoothPermissionRationale() -> bluetoothPermissionRationaleVisible = true
+            else -> bluetoothPermissionLauncher.launch(requiredBluetoothPermissions())
         }
         onDispose {
-            if (session != null) onGameSessionDeactivated()
+            // session != null é obrigatório aqui -- com os dois nulos (a própria primeira
+            // composição, antes de qualquer sessão existir), "activatedSession === session" seria
+            // null === null, verdadeiro por acaso, chamando onGameSessionDeactivated() sem nenhuma
+            // sessão real de verdade.
+            if (session != null && activatedSession === session) {
+                onGameSessionDeactivated()
+                activatedSession = null
+            }
+            bluetoothPermissionRationaleVisible = false
         }
     }
 
@@ -373,6 +413,10 @@ fun MotorApp(
                         current = AppScreen.Paused(session.viewModel.currentEventName())
                     },
                     readFrameImage = { path -> readStoredFrameImage(context, session.instanceName, path) },
+                    bluetoothPermissionRationaleVisible = bluetoothPermissionRationaleVisible,
+                    onRequestBluetoothPermission = {
+                        bluetoothPermissionLauncher.launch(requiredBluetoothPermissions())
+                    },
                 )
             } else {
                 SessionGameScreen(

@@ -18,9 +18,9 @@
       de jogo já está ligada à lógica real de sessão, a leitura de
       peça física (NFC ou Bluetooth) já chega nessa lógica, e o
       aplicativo já pede a permissão de Bluetooth em tempo de execução
-      quando precisa dela — falta ainda ligar os botões de exportar/
-      compartilhar da tela de Resultado e alguns testes que exigem
-      aparelho ou emulador de verdade.
+      quando precisa dela, e os botões de exportar/compartilhar da tela de
+      Resultado já estão ligados aos arquivos reais — falta ainda
+      alguns testes que exigem aparelho ou emulador de verdade.
 
       *Detalhe técnico:* ver
       [modulos/motor/docs/tasks.md, Em aberto](modulos/motor/docs/tasks.md#em-aberto)

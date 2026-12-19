@@ -223,6 +223,18 @@ testado só por compilação real
 (`gradlew :app:assembleDebug`), mesmo padrão já usado no lado `app` de
 `connectivity`.
 
+**Nota de acompanhamento (19-12-2026):**
+
+*Resumo simples:* a frase do resumo e do Contexto que descrevia o relatório como "montado sozinho,
+sem a pessoa escolher nada, assim que o jogo termina" deixou de valer — a escrita de verdade em
+disco agora só acontece depois de a pessoa tocar em "Exportar" ou "Compartilhar" na tela de
+Resultado. O resto desta ADR (ferramenta de geração de cada formato, onde o arquivo fica guardado
+no aparelho, formato do atalho de compartilhar) continua valendo sem mudança.
+
+*Detalhe técnico:* ver [decisions/0054](0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md),
+que substitui só essa parte — o momento da escrita — sem reabrir nenhum dos quatro pontos da
+Decisão acima.
+
 ## Referências
 
 Fontes externas citadas no Contexto, no formato definido pela norma

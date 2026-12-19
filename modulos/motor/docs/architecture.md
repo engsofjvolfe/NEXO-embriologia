@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.66.0 |
-| Data | 18-12-2026 |
+| Versão | 0.67.0 |
+| Data | 19-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -1108,10 +1108,18 @@ o estado real (`onScreenAcknowledged`/`onSkipRequested`/`onContinueRequested` ch
 em `SessionViewModel.kt`, cada um derivado do registro já acumulado, nunca um contador à parte —
 mesmo cuidado já tomado em `core/session.errorCount`). Unidade do campo "Tempo de ociosidade"
 (texto livre, nunca decidida antes): segundos, ver
-[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Uma lacuna nova,
-revelada por esta ligação, fica de fora de propósito — os botões de exportar/compartilhar do
-Resultado continuam sem ligação — registrada em [findings.md](findings.md) e como pendência em
-[`tasks.md`](tasks.md).
+[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>).
+
+Os botões de exportar/compartilhar do Resultado já têm ligação real — ver
+[decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>). O
+conteúdo do relatório (texto da planilha, linhas do documento), montado por `onExitConfirmed`
+antes de apagar o estado retomável (EI-PAU-04, decisions/0023), fica guardado em memória
+(`pendingReport`, estado local de `MotorApp()`) — nenhum arquivo é escrito sozinho. `ResultScreen`
+chama `onExportCsv`/`onExportPdf` a partir da escolha feita na própria janela de exportar (nunca
+mais por um botão dedicado a cada formato); `MotorApp()` responde a cada um escrevendo o formato
+pedido (`writeReportCsv`/`writeReportPdf`, `app/report`) só naquele momento. `onShare` escreve os
+dois formatos, nessa ordem, antes de montar e abrir o atalho de compartilhar
+(`buildReportShareIntent`, decisions/0019).
 
 `MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
 chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
@@ -1360,5 +1368,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.64.0 | 17-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `AppScreen.Consent` com texto fixo — resolvida: a tela passa a carregar a `ContentInstance` real, com o mecanismo exato apontado pra ADR nova. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.65.0 | 18-12-2026 | Três seções ("Pacote `connectivity`", "Ligação com o núcleo do motor", "Ponto de entrada real (MotorApp)") ganham ponteiro pra ADR nova. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.66.0 | 18-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha parágrafo novo: terceiro parâmetro de `MotorApp()` (`shouldShowBluetoothPermissionRationale`), ordem de checagem de permissão antes de ativar a sessão, explicação mostrada numa camada própria dentro do `Box` de `SessionGameScreen`, visível independente de qual `SessionScreen` está em tela (nunca amarrada a um estado específico como `AwaitingAttempt`, já que o pedido acontece antes de a tela chegar lá). | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
+| 0.67.0 | 19-12-2026 | Seção "Ponto de entrada real (MotorApp)" corrigida: a lacuna "botões de exportar/compartilhar do Resultado continuam sem ligação" é removida — `pendingReport` (conteúdo do relatório guardado em memória, nunca escrito sozinho) e o repasse real pra `writeReportCsv`/`writeReportPdf`/`buildReportShareIntent` substituem a frase antiga. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.36.0 |
-| Data | 16-12-2026 |
+| Versão | 0.37.0 |
+| Data | 19-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1681,6 +1681,51 @@ corrigidos direto depois de confirmados contra o próprio código.
   repositório por causa da investigação do agente de overfit.
 - Suíte completa rodada de novo depois de todas as correções, `BUILD SUCCESSFUL`.
 
+### <a id="2026-12-19-revisao-da-escrita-automatica-do-relatorio-sem-acao-da-pessoa"></a>2026-12-19 — Revisão da escrita automática do relatório, sem ação da pessoa, nunca pesada como escolha real
+
+**Levou a:** [decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>)
+
+*Resumo simples:* `decisions/0019`, já aceita, descrevia o relatório como escrito sozinho, sem a
+pessoa pedir nada, assim que a sessão termina — essa frase nunca tinha sido pesada ali como escolha
+entre alternativas reais, só entrou como premissa. Checado contra a Especificação: nenhum documento
+exige isso. Duas tentativas de pesquisa externa, nesta mesma investigação, partiram por engano da
+resposta errada (se escrever sozinho é aceitável) em vez do problema real (como deixar a pessoa
+escolher) — as duas registradas aqui, não escondidas, pelo mesmo motivo de sempre: o raciocínio
+errado também é parte de como se chegou à resposta certa.
+
+*Detalhe técnico:*
+- Releitura de `EI-REG-02` (documento 3, seção 6.13) e `EI-PAU-04`/[decisions/0023](<../decisions/0023-geracao-do-relatorio-de-saida-antes-de-apagar-a-sessao.md>):
+  os dois exigem só que o conteúdo do relatório exista, montado, antes do estado retomável da
+  sessão ser apagado — nenhum dos dois exige que esse conteúdo já esteja escrito em arquivo no
+  aparelho nesse momento. A frase de `decisions/0019` ("montado sozinho, sem a pessoa escolher
+  nada") confundia duas coisas diferentes: montar o conteúdo (exigido) e escrever o arquivo de
+  verdade (nunca exigido, decisão própria daquela ADR, sem alternativa pesada na hora).
+- Primeira tentativa de pesquisa: duas buscas perguntando, nos dois casos, se escrever o arquivo
+  sem ação da pessoa é prática aceita no Android (Storage Access Framework, `MediaStore`) — ou
+  seja, pesquisando pra confirmar ou derrubar exatamente a premissa que já tinha sido corrigida.
+  Uma das respostas, inclusive, veio recomendando "escrita sem interação da pessoa" como o caminho
+  certo pra esse tipo de arquivo — confirmando o problema: a pergunta já carregava a resposta
+  errada embutida nela.
+- Segunda tentativa, já sabendo que a escrita teria que depender de ação explícita: pesquisa sobre
+  o mecanismo exato de escolha de formato dentro da tela padrão do Android de "salvar arquivo"
+  (`ACTION_CREATE_DOCUMENT`). Confirmado, por leitura direta da
+  [documentação oficial do Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files),
+  que essa tela não deixa a pessoa escolher o formato dentro dela — o aplicativo já precisa decidir
+  o tipo do arquivo (`type = "application/pdf"`, por exemplo) antes de abrir essa tela. Ainda assim,
+  essa pesquisa partiu de um mecanismo técnico específico já escolhido de antemão (a tela nativa do
+  sistema), sem comparar de verdade com a alternativa de uma janela própria do aplicativo — mesmo
+  tipo de viés da primeira tentativa, só um nível abaixo.
+- Terceira pesquisa, agora partindo do problema sem nenhum mecanismo pré-escolhido ("qual é a forma
+  reconhecida de deixar a pessoa escolher o formato de uma exportação, quando existem poucos
+  formatos possíveis"): [Carbon Design System, padrão "Export"](https://v10.carbondesignsystem.com/community/patterns/export-pattern/)
+  confirma que, com 2 a 5 formatos possíveis, o padrão é uma janela pequena do próprio aplicativo,
+  com os formatos como opções de marcar e uma já pré-selecionada — nunca a tela nativa de salvar
+  arquivo do sistema. Reaproveitado também o princípio de divulgação progressiva (Jakob Nielsen),
+  já citado neste módulo em [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>).
+- Nenhum arquivo de código foi tocado antes desta conclusão — a pesquisa inteira aconteceu em
+  conversa, antes de qualquer `Edit`/`Write`. `decisions/0054` registra a decisão final; esta
+  entrada registra só o caminho até lá, incluindo os dois desvios.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1726,5 +1771,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.34.0 | 16-12-2026 | Acrescentada a investigação da revisão de PR da conversão da hierarquia em entradas de navegação — cinco achados reais, corrigidos direto. | Revisão de PR (`/revisar-pr`, quatro assistentes) |
 | 0.35.0 | 16-12-2026 | Acrescentada a investigação que confirma, com teste ao vivo, que o limite do Robolectric com `PdfDocument` (já conhecido) também bloqueia teste de integração de `MotorApp()` depois de ligar `SessionViewModel` de verdade. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
 | 0.36.0 | 16-12-2026 | Acrescentadas duas investigações: o acesso real da tela de jogo à imagem do fotograma, fechando o ponto 4 de `decisions/0038`; e a revisão de quatro agentes desse mesmo PR (DRY, valores fixos, overfit nos testes, cadeia documental), com três achados reais corrigidos direto. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>); revisão de PR (quatro assistentes) |
+| 0.37.0 | 19-12-2026 | Acrescentada a investigação da revisão da escrita automática do relatório, nunca pesada como escolha real — inclui duas tentativas de pesquisa que partiram da resposta errada antes de chegar na correta. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-so-por-acao-explicita-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

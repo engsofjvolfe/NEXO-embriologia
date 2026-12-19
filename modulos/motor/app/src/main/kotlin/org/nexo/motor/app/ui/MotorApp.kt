@@ -22,6 +22,7 @@ import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.RadioStateListener
 import org.nexo.motor.app.connectivity.hasBluetoothPermissions
 import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
+import org.nexo.motor.app.report.buildReportShareIntent
 import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
@@ -123,6 +124,11 @@ private data class PendingSessionStart(
 // de retomada de sessão pausada, ainda sem reconstrução real (ver tasks.md/findings.md).
 private data class ActiveSession(val viewModel: SessionViewModel, val instanceName: String)
 
+// decisions/0054: conteúdo do relatório já montado (EI-PAU-04/decisions/0023 exigem isso antes de
+// apagar o estado retomável), guardado só em memória entre o fim da sessão e o toque em "Exportar"
+// ou "Compartilhar" na tela de Resultado -- nenhum arquivo é escrito sozinho.
+private data class PendingReportContent(val instanceName: String, val csv: String, val pdfLines: List<String>)
+
 private fun activateSession(pending: PendingSessionStart, context: Context): ActiveSession = ActiveSession(
     viewModel = SessionViewModel(
         instance = pending.instance,
@@ -160,6 +166,9 @@ fun MotorApp(
     var gameUiState by remember { mutableStateOf(conteudoInicialDeEstadoDeJogo()) }
     var activeSession by remember { mutableStateOf<ActiveSession?>(null) }
     var pendingSessionStart by remember { mutableStateOf<PendingSessionStart?>(null) }
+    // decisions/0054: null até a sessão terminar; a escrita de verdade do relatório só acontece
+    // quando a pessoa toca "Exportar" ou "Compartilhar" na tela de Resultado, nunca sozinha.
+    var pendingReport by remember { mutableStateOf<PendingReportContent?>(null) }
     // decisions/0048: nenhum id recolhido por padrão -- toda instância/tema nasce expandido;
     // alternar um toque num item expansível soma ou tira o id dele deste conjunto.
     var collapsedNavigationEntryIds by remember { mutableStateOf(emptySet<String>()) }
@@ -229,23 +238,31 @@ fun MotorApp(
 
     // EI-REG-02: relatório ao final de TODA sessão, não só ao sair -- reaproveitado nos dois
     // pontos que levam a AppScreen.Result (sair confirmado, terminar sem próximo evento), nunca
-    // duplicado entre eles. sanitizeFileNameBase (não sanitizeInstanceFileName, que acrescenta
-    // ".zip" -- é pro pacote guardado, não pro relatório) devolve só o nome base seguro.
-    fun writeSessionReport(instanceName: String, csv: String, pdfLines: List<String>) {
-        val fileBaseName = sanitizeFileNameBase(instanceName)
-        writeReportCsv(context, "$fileBaseName.csv", csv) {}
-        writeReportPdf(context, "$fileBaseName.pdf", renderReportPdf(pdfLines)) {}
-    }
-
-    // Reaproveitado pelos dois caminhos que terminam uma sessão de verdade (sair confirmado,
-    // terminar sem próximo evento) -- nunca duplicado entre eles. onExitConfirmed (decisions/0023)
-    // já grava o relatório e limpa o estado retomável, nessa ordem, mesmo sem a tela de Resultado
-    // disparar isso sozinha.
+    // duplicado entre eles. onExitConfirmed (decisions/0023) já garante que o conteúdo existe
+    // antes de apagar o estado retomável -- guardar esse conteúdo aqui, sem escrever nenhum
+    // arquivo ainda, é o que deixa o momento da escrita depender só de a pessoa tocar em
+    // "Exportar"/"Compartilhar" na tela de Resultado (decisions/0054).
     fun finishSessionAndShowResult(session: ActiveSession) {
         session.viewModel.onExitConfirmed { csv, pdfLines ->
-            writeSessionReport(session.instanceName, csv, pdfLines)
+            pendingReport = PendingReportContent(session.instanceName, csv, pdfLines)
         }
         current = AppScreen.Result
+    }
+
+    // decisions/0054: escrita de verdade só acontece aqui, disparada só por toque. sanitizeFileNameBase
+    // (não sanitizeInstanceFileName, que acrescenta ".zip" -- é pro pacote guardado, não pro
+    // relatório) devolve só o nome base seguro.
+    fun exportReportCsv(report: PendingReportContent, onWritten: (Uri) -> Unit) {
+        writeReportCsv(context, "${sanitizeFileNameBase(report.instanceName)}.csv", report.csv, onWritten)
+    }
+
+    fun exportReportPdf(report: PendingReportContent, onWritten: (Uri) -> Unit) {
+        writeReportPdf(
+            context,
+            "${sanitizeFileNameBase(report.instanceName)}.pdf",
+            renderReportPdf(report.pdfLines),
+            onWritten,
+        )
     }
 
     when (val screen = current) {
@@ -437,15 +454,25 @@ fun MotorApp(
         }
         AppScreen.Result -> {
             val session = activeSession
+            val report = pendingReport
             ResultScreen(
                 errorCount = session?.viewModel?.errorCount() ?: 0,
                 skipCount = session?.viewModel?.skipCount() ?: 0,
                 pauseCount = session?.viewModel?.pauseCount() ?: 0,
-                onExportCsv = {},
-                onExportPdf = {},
-                onShare = {},
+                onExportCsv = { report?.let { exportReportCsv(it) {} } },
+                onExportPdf = { report?.let { exportReportPdf(it) {} } },
+                onShare = {
+                    report?.let {
+                        exportReportCsv(it) { csvUri ->
+                            exportReportPdf(it) { pdfUri ->
+                                context.startActivity(buildReportShareIntent(csvUri, pdfUri))
+                            }
+                        }
+                    }
+                },
                 onBackToNavigation = {
                     activeSession = null
+                    pendingReport = null
                     current = AppScreen.Navigation
                 },
             )

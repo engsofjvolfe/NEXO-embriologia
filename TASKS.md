@@ -15,12 +15,12 @@
 
       *Resumo simples:* as 17 telas do motor já estão escritas,
       testadas e encadeadas de verdade dentro do aplicativo, a tela
-      de jogo já está ligada à lógica real de sessão, e a leitura de
-      peça física (NFC ou Bluetooth) já chega nessa lógica — faltam
-      ainda o pedido de permissão de Bluetooth em tempo de execução
-      (sem ele, jogar pelo acessório externo continua impossível em
-      aparelhos sem essa permissão já concedida por fora) e alguns
-      testes que exigem aparelho ou emulador de verdade.
+      de jogo já está ligada à lógica real de sessão, a leitura de
+      peça física (NFC ou Bluetooth) já chega nessa lógica, e o
+      aplicativo já pede a permissão de Bluetooth em tempo de execução
+      quando precisa dela — falta ainda ligar os botões de exportar/
+      compartilhar da tela de Resultado e alguns testes que exigem
+      aparelho ou emulador de verdade.
 
       *Detalhe técnico:* ver
       [modulos/motor/docs/tasks.md, Em aberto](modulos/motor/docs/tasks.md#em-aberto)

@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.65.0 |
+| Versão | 0.66.0 |
 | Data | 18-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -1117,6 +1117,18 @@ Resultado continuam sem ligação — registrada em [findings.md](findings.md) e
 chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
 [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
 
+Antes de chamar `onGameSessionActivated`, `MotorApp()` checa `hasBluetoothPermissions` — faltando a
+permissão, um terceiro parâmetro (`shouldShowBluetoothPermissionRationale`) decide se dispara o
+pedido do sistema direto (primeira vez) ou mostra uma frase curta explicando o motivo antes do
+pedido (depois de uma recusa anterior); recusada de novo, o caminho por Bluetooth simplesmente não
+ativa, e o caminho por NFC continua intacto. Essa explicação mora numa camada própria dentro do
+`Box` de `SessionGameScreen` (dois parâmetros novos,
+`bluetoothPermissionRationaleVisible`/`onRequestBluetoothPermission`), visível independente de qual
+`SessionScreen` está em tela no momento -- nunca amarrada a `AwaitingAttempt` especificamente, já
+que o pedido acontece assim que a sessão começa a existir, antes mesmo de a tela chegar lá.
+Mecanismo completo, com pesquisa em fonte oficial:
+[decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
+
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
 de build do Android (`debug`, `release`) fornece a própria versão delas, numa pasta própria
@@ -1347,5 +1359,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.63.0 | 16-12-2026 | Seção "Interface" precisa a exceção do teste do estado Referência (confere o pixel decodificado, não aparência visual) e aponta pro mecanismo desse teste em `pitfalls.md`. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>) |
 | 0.64.0 | 17-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `AppScreen.Consent` com texto fixo — resolvida: a tela passa a carregar a `ContentInstance` real, com o mecanismo exato apontado pra ADR nova. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.65.0 | 18-12-2026 | Três seções ("Pacote `connectivity`", "Ligação com o núcleo do motor", "Ponto de entrada real (MotorApp)") ganham ponteiro pra ADR nova. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.66.0 | 18-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha parágrafo novo: terceiro parâmetro de `MotorApp()` (`shouldShowBluetoothPermissionRationale`), ordem de checagem de permissão antes de ativar a sessão, explicação mostrada numa camada própria dentro do `Box` de `SessionGameScreen`, visível independente de qual `SessionScreen` está em tela (nunca amarrada a um estado específico como `AwaitingAttempt`, já que o pedido acontece antes de a tela chegar lá). | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

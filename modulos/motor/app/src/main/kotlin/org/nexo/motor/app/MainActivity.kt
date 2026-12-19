@@ -17,6 +17,7 @@ import org.nexo.motor.app.connectivity.BleAccessoryService
 import org.nexo.motor.app.connectivity.ConnectionStateListener
 import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.RadioStateListener
+import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.app.ui.MotorApp
 import org.nexo.motor.app.ui.theme.NexoMotorTheme
 import org.nexo.motor.core.connectivity.Radio
@@ -82,6 +83,14 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
                         pieceReadListener = null
                         connectionStateListener = null
                         radioStateListener = null
+                    },
+                    // decisions/0053: pergunta específica que falta responder (se a pessoa já
+                    // recusou essa permissão antes) -- nunca a própria Activity nem um Context
+                    // convertido pra ela, mesmo padrão dos dois parâmetros acima.
+                    shouldShowBluetoothPermissionRationale = {
+                        requiredBluetoothPermissions().any { permission ->
+                            shouldShowRequestPermissionRationale(permission)
+                        }
                     },
                 )
             }

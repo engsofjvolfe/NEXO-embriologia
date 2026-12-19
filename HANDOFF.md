@@ -186,6 +186,10 @@
   à sessão em jogo — jogar com peça física deixa de ser impossível,
   salvo o pedido de permissão de Bluetooth em si, ainda pendente — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Pedido de permissão de Bluetooth em tempo de execução, no momento de
+  iniciar uma sessão, escrito — jogar pelo acessório externo deixa de
+  exigir que a permissão já tenha sido concedida por fora do
+  aplicativo — ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

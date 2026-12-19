@@ -46,6 +46,16 @@ private const val BLUETOOTH_DISABLED_TEXT = "Bluetooth desligado"
 const val EXIT_CONFIRM_BUTTON_TAG = "exit-confirm-button"
 const val ACKNOWLEDGEABLE_CONTENT_TAG = "acknowledgeable-content"
 
+// decisions/0053, ponto 4 da Decisão -- texto já fixado naquela ADR, nunca reescrito aqui.
+// Mostrado só depois de uma recusa anterior do pedido de permissão de Bluetooth
+// (shouldShowBluetoothPermissionRationale), nunca na primeira vez, nunca travando quem só quer
+// continuar jogando pelo NFC -- por isso aparece no mesmo lugar não bloqueante do indicador de
+// rádio, independente de qual estado da sessão está em tela, nunca uma tela nova.
+private const val BLUETOOTH_PERMISSION_RATIONALE_TEXT =
+    "O NEXO usa Bluetooth só pra se conectar ao acessório físico de leitura de peças, se você " +
+        "preferir ele em vez da antena do próprio celular. Recusando, continua dando pra jogar " +
+        "normalmente, lendo a peça direto pelo celular."
+
 @Composable
 fun SessionGameScreen(
     uiState: SessionUiState,
@@ -57,6 +67,8 @@ fun SessionGameScreen(
     onExitConfirmed: () -> Unit,
     onPauseRequested: () -> Unit,
     readFrameImage: (String) -> ByteArray,
+    bluetoothPermissionRationaleVisible: Boolean = false,
+    onRequestBluetoothPermission: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -84,12 +96,31 @@ fun SessionGameScreen(
                 }
             }
         }
+        if (bluetoothPermissionRationaleVisible) {
+            BluetoothPermissionRationaleBanner(
+                onRequestBluetoothPermission = onRequestBluetoothPermission,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 72.dp, start = 16.dp, end = 16.dp),
+            )
+        }
         if (uiState.exitConfirmationRequested) {
             ExitConfirmationDialog(
                 onExitCancelled = onExitCancelled,
                 onExitConfirmed = onExitConfirmed,
             )
         }
+    }
+}
+
+@Composable
+private fun BluetoothPermissionRationaleBanner(
+    onRequestBluetoothPermission: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = BLUETOOTH_PERMISSION_RATIONALE_TEXT, style = MaterialTheme.typography.labelMedium)
+        TextButton(onClick = onRequestBluetoothPermission) { Text("Permitir Bluetooth") }
     }
 }
 

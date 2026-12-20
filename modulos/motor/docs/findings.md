@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.22.0 |
-| Data | 18-12-2026 |
+| Versão | 0.23.0 |
+| Data | 20-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -647,6 +647,47 @@ devolvesse sempre a mesma frase fixa, os dois testes passariam do mesmo jeito.
   do pacote com valores diferentes do padrão, provando de verdade que o texto muda com o dado real
   — ver [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>).
 
+### <a id="2026-12-20-confirmar-saida-deixa-de-exigir-aparelho-para-o-caminho-sem-pdf"></a>2026-12-20 — Confirmar a saída dentro de `MotorApp()` real deixa de exigir aparelho ou emulador, pro caminho que não envolve PDF
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* a pendência registrada em
+[2026-12-16](<#2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp>)
+dizia que clicar "confirmar saída" dentro do `MotorApp()` real derrubava
+o teste, porque a escrita automática do relatório, na hora de sair,
+desenhava o PDF de verdade (`android.graphics.pdf.PdfDocument`), que o
+Robolectric não simula. Essa escrita automática deixou de existir
+([decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>)),
+e o limite junto com ela — pro trecho que não envolve PDF.
+
+*Detalhe técnico:*
+- `SessionViewModel.onExitConfirmed` continua chamando
+  `buildReportCsv`/`buildReportPdfLines` (`core/report`) antes de
+  `deleteSessionState` — as duas são puras, sem nenhuma classe do
+  Android, nunca foram a causa do limite. A causa era o que a função
+  `writeReport`, passada por quem chamava `onExitConfirmed`, fazia com
+  esse conteúdo: antes desta tarefa, `MotorApp.kt` chamava
+  `renderReportPdf` (que usa `PdfDocument`) ali mesmo, na confirmação.
+- Depois de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+  `writeReport` só guarda `csv`/`pdfLines` em memória (`ReportContent`,
+  `MotorApp.kt`) — `renderReportPdf` só é chamado se a pessoa pedir
+  "Exportar" (formato PDF) ou "Compartilhar" na tela de Resultado, nunca
+  na confirmação de saída.
+- Três testes novos em `MotorAppTest.kt` confirmam isso ao vivo:
+  confirmar a saída chega na tela de Resultado sem derrubar o teste;
+  "Voltar à navegação" sem ter exportado nem compartilhado mostra o
+  aviso; exportar CSV (nunca PDF, que continua exigindo aparelho)
+  escreve o arquivo de verdade (conferido via
+  `ShadowContentResolver`/`registerOutputStream`, mesma técnica de
+  `ReportFileWriterTest.kt`) e libera "Voltar à navegação" direto.
+  `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`,
+  `BUILD SUCCESSFUL`.
+- Continua exigindo aparelho ou emulador, sem mudança: exportar/
+  compartilhar em formato PDF (chama `renderReportPdf` de verdade) —
+  mesmo limite já registrado em
+  [2026-08-17](<#2026-08-17-caminho-antigo-de-reportfilewriter-nao-testavel-com-robolectric>)
+  e pendência em `tasks.md`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -680,5 +721,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.20.0 | 17-12-2026 | Achado novo: fixture de `collection_purpose`/`retention_period` sempre no mesmo valor (corrigido). | Achado na revisão independente desta tarefa (`revisor-testes`), resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.21.0 | 18-12-2026 | Achado novo: comentário de `MainActivity.kt` ainda chamava `MotorApp()` de navegador de demonstração (corrigido). | Achado durante a leitura de código pra resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.22.0 | 18-12-2026 | Achado novo: `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear (corrigido). | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
+| 0.23.0 | 20-12-2026 | Achado novo: confirmar a saída dentro de `MotorApp()` real deixa de exigir aparelho pro caminho sem PDF, como efeito da escrita automática de relatório deixar de existir. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

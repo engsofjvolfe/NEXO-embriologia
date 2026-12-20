@@ -190,6 +190,12 @@
   iniciar uma sessão, escrito — jogar pelo acessório externo deixa de
   exigir que a permissão já tenha sido concedida por fora do
   aplicativo — ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Mecanismo de exportar/compartilhar o relatório da tela de Resultado
+  redesenhado — deixa de salvar sozinho, passa a exigir pedido
+  explícito — ver [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Botão "Exportar", janela de formato e aviso de saída sem exportar da
+  tela de Resultado do motor implementados e testados — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

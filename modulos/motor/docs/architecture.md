@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.66.0 |
-| Data | 18-12-2026 |
+| Versão | 0.68.0 |
+| Data | 20-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -726,7 +726,10 @@ ainda pendente — ver [`tasks.md`](tasks.md)):
 
 ```
 core/report/
-  Report.kt   EventConfiguration(eventName, skipEnabled, hintThreshold, studyThreshold),
+  Report.kt   ReportFormat(label, extension, mimeType) — enum CSV/PDF, único lugar de dado pra
+              tudo ligado a formato (decisions/0054): nenhum dos três campos é calculado a
+              partir de outro
+              EventConfiguration(eventName, skipEnabled, hintThreshold, studyThreshold),
               SessionConfiguration(eventNames, startingPosition, idleThresholdMillis, events),
               sessionEventTypeName(event: SessionEvent): String — nome em português de cada
               uma das sete variantes de SessionEvent, usado nas duas linhas abaixo
@@ -753,10 +756,10 @@ app/report/
 
 `AndroidManifest.xml` ganha `WRITE_EXTERNAL_STORAGE` com
 `android:maxSdkVersion="28"`, ao lado das já existentes de Bluetooth e
-NFC. Nenhuma tela ainda chama esse código — a chamada real (a partir
-da tela de resultado, DA-RET-14) fica pra quando o desenho visual das
-telas acontecer (ver [`tasks.md`](tasks.md)), mesma situação que
-`app/connectivity` já tinha antes do `ViewModel` existir.
+NFC. A tela de Resultado já chama esse código de verdade, sob pedido
+explícito da pessoa; desenho e motivo completos em
+[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+não repetidos aqui.
 
 Lado `core` testável com `kotlin-test` + JUnit Jupiter
 ([decisions/0005](<../decisions/0005-abordagem-de-teste-do-nucleo-do-motor.md>)),
@@ -1038,7 +1041,9 @@ AppScreen.Game           pausar -> AppScreen.Paused
                           saída confirmada -> AppScreen.Result
                           continuar, hasNextEvent true -> continua em AppScreen.Game
                           continuar, hasNextEvent false -> AppScreen.Result
-AppScreen.Result         "Voltar à navegação" -> AppScreen.Navigation
+AppScreen.Result         "Voltar à navegação", já exportado/compartilhado -> AppScreen.Navigation
+                          "Voltar à navegação", nada exportado/compartilhado ainda -> aviso
+                          (decisions/0054) antes de continuar
 ```
 
 O gatilho de `AppScreen.ImportContent` e de `AppScreen.Consent`, incluindo o mecanismo de lembrar a
@@ -1108,10 +1113,15 @@ o estado real (`onScreenAcknowledged`/`onSkipRequested`/`onContinueRequested` ch
 em `SessionViewModel.kt`, cada um derivado do registro já acumulado, nunca um contador à parte —
 mesmo cuidado já tomado em `core/session.errorCount`). Unidade do campo "Tempo de ociosidade"
 (texto livre, nunca decidida antes): segundos, ver
-[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Uma lacuna nova,
-revelada por esta ligação, fica de fora de propósito — os botões de exportar/compartilhar do
-Resultado continuam sem ligação — registrada em [findings.md](findings.md) e como pendência em
-[`tasks.md`](tasks.md).
+[decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Uma lacuna revelada
+por esta ligação — os botões de exportar/compartilhar do Resultado, sem ligação nenhuma — ficou de
+fora de propósito naquela tarefa, registrada em [findings.md](findings.md) e resolvida depois em
+[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+
+`MotorApp()` guarda em memória (`ReportContent`, privado) o CSV e as linhas de PDF que
+`onExitConfirmed` já monta, e liga `ResultScreen` a `exportReportFormat`/`shareReport`
+(`MotorApp.kt`, novos) — desenho completo, motivo e alternativas descartadas, não repetidos aqui:
+[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
 
 `MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
 chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
@@ -1360,5 +1370,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.64.0 | 17-12-2026 | Seção "Ponto de entrada real (MotorApp)" perde a limitação de `AppScreen.Consent` com texto fixo — resolvida: a tela passa a carregar a `ContentInstance` real, com o mecanismo exato apontado pra ADR nova. | Resolução de [decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>) |
 | 0.65.0 | 18-12-2026 | Três seções ("Pacote `connectivity`", "Ligação com o núcleo do motor", "Ponto de entrada real (MotorApp)") ganham ponteiro pra ADR nova. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.66.0 | 18-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha parágrafo novo: terceiro parâmetro de `MotorApp()` (`shouldShowBluetoothPermissionRationale`), ordem de checagem de permissão antes de ativar a sessão, explicação mostrada numa camada própria dentro do `Box` de `SessionGameScreen`, visível independente de qual `SessionScreen` está em tela (nunca amarrada a um estado específico como `AwaitingAttempt`, já que o pedido acontece antes de a tela chegar lá). | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
+| 0.67.0 | 20-12-2026 | Seção do pacote `report` corrigida: a chamada ao código de exportar/compartilhar segue pendente, mas o gatilho deixa de ser automático. Tabela de encadeamento de "Ponto de entrada real (MotorApp)" ganha a condição nova no "Voltar à navegação" da tela de Resultado. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.68.0 | 20-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o ponteiro pro mecanismo real de exportar/compartilhar, substituindo a pendência registrada na linha anterior; API pública do pacote `report` (`core/report/Report.kt`) ganha `ReportFormat`, que faltava na listagem. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

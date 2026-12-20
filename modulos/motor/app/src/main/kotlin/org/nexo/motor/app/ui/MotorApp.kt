@@ -22,6 +22,7 @@ import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.RadioStateListener
 import org.nexo.motor.app.connectivity.hasBluetoothPermissions
 import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
+import org.nexo.motor.app.report.buildReportShareIntent
 import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
@@ -32,6 +33,7 @@ import org.nexo.motor.core.content.retentionPeriodText
 import org.nexo.motor.core.content.sanitizeFileNameBase
 import org.nexo.motor.core.content.sanitizeInstanceFileName
 import org.nexo.motor.core.content.storeContentPackage
+import org.nexo.motor.core.report.ReportFormat
 import org.nexo.motor.core.report.SessionConfiguration
 import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.deleteSessionState
@@ -51,6 +53,39 @@ internal fun contentPackagesDirectory(context: Context): File =
 private fun readStoredFrameImage(context: Context, instanceName: String, path: String): ByteArray =
     ContentPackageArchive(File(contentPackagesDirectory(context), sanitizeInstanceFileName(instanceName)))
         .use { it.readImage(path) }
+
+// decisions/0054: conteúdo do relatório já montado (core/report.buildReportCsv/
+// buildReportPdfLines, chamado de dentro de SessionViewModel.onExitConfirmed) -- guardado aqui em
+// memória, nunca escrito em arquivo sozinho; só vira arquivo de verdade quando a pessoa pede
+// "Exportar" ou "Compartilhar" na tela de Resultado.
+private data class ReportContent(val instanceName: String, val csv: String, val pdfLines: List<String>)
+
+// Nome de arquivo do relatório, único lugar que combina o nome base (sanitizado) com a extensão
+// de um formato -- `ReportFormat.extension`, nunca escrita de novo aqui; reaproveitado pelas duas
+// funções abaixo, que antes repetiam essa montagem cada uma por conta própria.
+private fun reportFileName(content: ReportContent, format: ReportFormat): String =
+    "${sanitizeFileNameBase(content.instanceName)}.${format.extension}"
+
+// decisions/0054, ponto 2: escreve só o formato escolhido -- a única ação que grava arquivo de
+// verdade por trás do botão "Exportar", disparada só por esse pedido explícito.
+private fun exportReportFormat(context: Context, content: ReportContent, format: ReportFormat) {
+    when (format) {
+        ReportFormat.CSV -> writeReportCsv(context, reportFileName(content, format), content.csv) {}
+        ReportFormat.PDF -> writeReportPdf(context, reportFileName(content, format), renderReportPdf(content.pdfLines)) {}
+    }
+}
+
+// decisions/0054, ponto 3 (igual a decisions/0019, decisão 4): monta os dois formatos na hora,
+// entrega direto pra outro aplicativo -- escreve os dois arquivos pra obter o Uri de cada um
+// (exigido por ACTION_SEND_MULTIPLE), encadeado porque o caminho anterior ao Android 10 só
+// devolve o Uri de forma assíncrona (MediaScannerConnection.scanFile).
+private fun shareReport(context: Context, content: ReportContent) {
+    writeReportCsv(context, reportFileName(content, ReportFormat.CSV), content.csv) { csvUri ->
+        writeReportPdf(context, reportFileName(content, ReportFormat.PDF), renderReportPdf(content.pdfLines)) { pdfUri ->
+            context.startActivity(buildReportShareIntent(csvUri, pdfUri))
+        }
+    }
+}
 
 // O seletor de arquivo (ACTION_OPEN_DOCUMENT, DA-IMP-04) devolve um Uri de conteúdo, nunca um File
 // direto -- core só sabe trabalhar com java.io.File (decisions/0046, decisão 2), então o conteúdo
@@ -160,6 +195,11 @@ fun MotorApp(
     var gameUiState by remember { mutableStateOf(conteudoInicialDeEstadoDeJogo()) }
     var activeSession by remember { mutableStateOf<ActiveSession?>(null) }
     var pendingSessionStart by remember { mutableStateOf<PendingSessionStart?>(null) }
+    // decisions/0054: conteúdo do relatório já gerado (EI-PAU-04, dentro do próprio
+    // onExitConfirmed), aguardando um pedido explícito de exportar/compartilhar na tela de
+    // Resultado -- nulo enquanto AppScreen.Result mostra o caminho de demonstração sem sessão
+    // real (activeSession == null).
+    var reportContent by remember { mutableStateOf<ReportContent?>(null) }
     // decisions/0048: nenhum id recolhido por padrão -- toda instância/tema nasce expandido;
     // alternar um toque num item expansível soma ou tira o id dele deste conjunto.
     var collapsedNavigationEntryIds by remember { mutableStateOf(emptySet<String>()) }
@@ -227,23 +267,15 @@ fun MotorApp(
         }
     }
 
-    // EI-REG-02: relatório ao final de TODA sessão, não só ao sair -- reaproveitado nos dois
-    // pontos que levam a AppScreen.Result (sair confirmado, terminar sem próximo evento), nunca
-    // duplicado entre eles. sanitizeFileNameBase (não sanitizeInstanceFileName, que acrescenta
-    // ".zip" -- é pro pacote guardado, não pro relatório) devolve só o nome base seguro.
-    fun writeSessionReport(instanceName: String, csv: String, pdfLines: List<String>) {
-        val fileBaseName = sanitizeFileNameBase(instanceName)
-        writeReportCsv(context, "$fileBaseName.csv", csv) {}
-        writeReportPdf(context, "$fileBaseName.pdf", renderReportPdf(pdfLines)) {}
-    }
-
-    // Reaproveitado pelos dois caminhos que terminam uma sessão de verdade (sair confirmado,
-    // terminar sem próximo evento) -- nunca duplicado entre eles. onExitConfirmed (decisions/0023)
-    // já grava o relatório e limpa o estado retomável, nessa ordem, mesmo sem a tela de Resultado
-    // disparar isso sozinha.
+    // EI-REG-02/EI-PAU-04: relatório gerado ao final de TODA sessão, não só ao sair --
+    // reaproveitado nos dois pontos que levam a AppScreen.Result (sair confirmado, terminar sem
+    // próximo evento), nunca duplicado entre eles. onExitConfirmed (decisions/0023) já monta o
+    // conteúdo (buildReportCsv/buildReportPdfLines) e limpa o estado retomável, nessa ordem, mesmo
+    // sem a tela de Resultado disparar isso sozinha -- só guarda esse conteúdo em memória aqui
+    // (decisions/0054), nunca escreve arquivo nenhum sem pedido explícito da pessoa.
     fun finishSessionAndShowResult(session: ActiveSession) {
         session.viewModel.onExitConfirmed { csv, pdfLines ->
-            writeSessionReport(session.instanceName, csv, pdfLines)
+            reportContent = ReportContent(instanceName = session.instanceName, csv = csv, pdfLines = pdfLines)
         }
         current = AppScreen.Result
     }
@@ -437,15 +469,16 @@ fun MotorApp(
         }
         AppScreen.Result -> {
             val session = activeSession
+            val content = reportContent
             ResultScreen(
                 errorCount = session?.viewModel?.errorCount() ?: 0,
                 skipCount = session?.viewModel?.skipCount() ?: 0,
                 pauseCount = session?.viewModel?.pauseCount() ?: 0,
-                onExportCsv = {},
-                onExportPdf = {},
-                onShare = {},
+                onExportFormatSelected = { format -> content?.let { exportReportFormat(context, it, format) } },
+                onShare = { content?.let { shareReport(context, it) } },
                 onBackToNavigation = {
                     activeSession = null
+                    reportContent = null
                     current = AppScreen.Navigation
                 },
             )

@@ -114,3 +114,10 @@ e o módulo `app` ainda não tem ferramenta de teste fixada. A função
 `writeReport` em si, por não depender de nenhuma classe do Android,
 não é o que bloqueia esse teste — é o restante do `ViewModel` que
 continua preso à mesma pendência já registrada.
+
+**Nota de acompanhamento (20-12-2026):**
+
+*Resumo simples:* ver
+[decisions/0054](<0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+
+*Detalhe técnico:* não repetido aqui.

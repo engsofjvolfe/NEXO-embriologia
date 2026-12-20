@@ -1,6 +1,8 @@
 package org.nexo.motor.app.ui
 
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -165,15 +168,8 @@ class MotorAppTest {
         composeTestRule.onNodeWithText("Sair").assertIsDisplayed()
     }
 
-    // Sair, até o ponto de mostrar a confirmação -- nunca clicando confirmar de verdade. Confirmar
-    // dispara a escrita real do relatório (onExitConfirmed, decisions/0023), que inclui o PDF
-    // (ReportPdfRenderer.kt) -- Robolectric não simula PdfDocument de verdade (mesmo limite já
-    // registrado em decisions/0025, nota de acompanhamento, e findings.md#2026-08-17), então
-    // clicar o botão de confirmar derruba o teste com "document is closed!" vindo de dentro do
-    // próprio android.graphics.pdf.PdfDocument. A versão anterior deste teste completava o fluxo
-    // inteiro (chegava no Resultado, voltava pra Navegação) só porque, antes desta tarefa, nenhum
-    // relatório de verdade era escrito -- agora que é, esse trecho passa a exigir aparelho ou
-    // emulador de verdade (achado em findings.md, 2026-12-16; pendência em tasks.md).
+    // Sair, até o ponto de mostrar a confirmação -- sem clicar confirmar, que é assunto dos testes
+    // de decisions/0054 logo abaixo.
     @Test
     fun `sair da tela de jogo mostra a confirmacao, sem apagar nada antes de confirmar`() {
         pausedSessionFile().delete()
@@ -185,6 +181,73 @@ class MotorAppTest {
 
         composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).assertIsDisplayed()
         composeTestRule.onNodeWithText("Cancelar").assertIsDisplayed()
+    }
+
+    // decisions/0054: onExitConfirmed (SessionViewModel.kt) só monta texto dentro do próprio corpo
+    // (buildReportCsv/buildReportPdfLines, ambas puras, sem nenhuma classe do Android) -- o PDF de
+    // verdade (android.graphics.pdf.PdfDocument, que Robolectric não simula, ver
+    // findings.md#2026-08-17) só é desenhado se a pessoa pedir "Exportar"/"Compartilhar" na tela de
+    // Resultado, nunca automaticamente. Por isso confirmar a saída de verdade deixa de derrubar o
+    // teste -- o limite registrado em findings.md (2026-12-16, "Robolectric não simula
+    // PdfDocument... também bloqueia teste de integração do MotorApp") deixa de valer pra este
+    // trecho (confirmar, chegar no Resultado, exportar CSV, voltar pra navegação); continua valendo
+    // só pra PDF/Compartilhar, que ainda desenham o PDF de verdade.
+    // Prova só a navegação (confirmar chega no Resultado, sem derrubar o teste) -- quem prova que
+    // o conteúdo do relatório foi mesmo guardado em memória é o teste seguinte (exportar CSV lê
+    // esse conteúdo de verdade).
+    @Test
+    fun `decisions0054 - confirmar a saida mostra a tela de Resultado, sem derrubar o teste`() {
+        pausedSessionFile().delete()
+
+        composeTestRule.setContent { MotorApp() }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.onNodeWithText("Sair").performClick()
+        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
+
+        composeTestRule.onNodeWithText("Erros: 0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pulos: 0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pausas: 0").assertIsDisplayed()
+    }
+
+    @Test
+    fun `decisions0054 - Voltar a navegacao sem exportar nem compartilhar mostra o aviso`() {
+        pausedSessionFile().delete()
+
+        composeTestRule.setContent { MotorApp() }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.onNodeWithText("Sair").performClick()
+        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
+
+        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).performClick()
+
+        composeTestRule.onNodeWithText("Você ainda não exportou nem compartilhou o relatório desta sessão.")
+            .assertIsDisplayed()
+    }
+
+    // Prova que confirmar a janela de formato (CSV já vem marcado por padrão) dispara a escrita
+    // real (ReportFileWriter.kt), não só fecha a janela -- mesma técnica de
+    // ReportFileWriterTest.kt (ShadowContentResolver sem provedor registrado devolve um endereço
+    // próprio e previsível, "/1" na primeira chamada de um teste novo). Depois de exportar,
+    // "Voltar à navegação" passa a agir direto, sem aviso.
+    @Test
+    fun `decisions0054 - Confirmar com CSV na tela de Resultado escreve o arquivo real e libera Voltar a navegacao direto`() {
+        pausedSessionFile().delete()
+        val application = RuntimeEnvironment.getApplication()
+        val expectedUri = Uri.parse(MediaStore.Downloads.EXTERNAL_CONTENT_URI.toString() + "/1")
+        val outputStream = ByteArrayOutputStream()
+        shadowOf(application.contentResolver).registerOutputStream(expectedUri, outputStream)
+
+        composeTestRule.setContent { MotorApp() }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.onNodeWithText("Sair").performClick()
+        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
+        composeTestRule.onNodeWithTag(EXPORT_BUTTON_TAG).performClick()
+        composeTestRule.onNodeWithTag(CONFIRM_EXPORT_BUTTON_TAG).performClick()
+
+        assertTrue(outputStream.toString(Charsets.UTF_8.name()).contains("eventos"))
+
+        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).performClick()
+        composeTestRule.onNodeWithText("Buscar").assertIsDisplayed()
     }
 
     @Test

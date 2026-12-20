@@ -223,6 +223,13 @@ testado só por compilação real
 (`gradlew :app:assembleDebug`), mesmo padrão já usado no lado `app` de
 `connectivity`.
 
+**Nota de acompanhamento (20-12-2026):**
+
+*Resumo simples:* ver
+[decisions/0054](<0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+
+*Detalhe técnico:* não repetido aqui.
+
 ## Referências
 
 Fontes externas citadas no Contexto, no formato definido pela norma

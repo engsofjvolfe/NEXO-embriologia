@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.29.0 |
-| Data | 17-12-2026 |
+| Versão | 0.30.0 |
+| Data | 20-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -91,6 +91,9 @@
 | [0049](0049-unidade-do-campo-tempo-de-ociosidade.md) | Unidade do campo "Tempo de ociosidade" |
 | [0050](0050-acesso-a-imagem-real-pela-tela-de-jogo.md) | Acesso da tela de jogo à imagem real do fotograma |
 | [0051](0051-consentimento-recebe-a-instancia-real-via-appscreen.md) | AppScreen.Consent recebe a instância real, em vez de texto fixo |
+| [0052](0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md) | Como MotorApp() liga o rádio (NFC/Bluetooth) ao SessionViewModel real |
+| [0053](0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md) | Mecanismo de pedido de permissão de Bluetooth em tempo de execução |
+| [0054](0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md) | Relatório exportado só sob pedido explícito da pessoa, nunca sozinho |
 
 ## Controle de versão
 
@@ -134,5 +137,6 @@ pelo ADR-NNNN). -->
 | 0.27.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
 | 0.28.0 | 16-12-2026 | ADRs 0045, 0046, 0047 e 0048 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. | Checagem mecânica ao abrir este arquivo |
 | 0.29.0 | 17-12-2026 | ADRs 0049 e 0050 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0051 acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas) |
+| 0.30.0 | 20-12-2026 | ADRs 0052 e 0053 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0054 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0054 |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -15,14 +15,16 @@ local.properties
 *.iml
 
 # Ferramentas internas de trabalho desta sessao (Claude Code, ganchos
-# que transformam regras do CLAUDE.md em travas automaticas) -- nao
-# fazem parte do projeto NEXO em si, continuam existindo e funcionando
-# neste computador, so nao vao mais para o repositorio remoto.
+# que transformam regras locais em travas automaticas) -- nao fazem
+# parte do projeto NEXO em si, continuam existindo e funcionando neste
+# computador, so nao vao mais para o repositorio remoto.
 /scripts/
 /.claude/agents/
 /.claude/hooks/
 /.claude/settings.json
 /.claude/skills/
+/.claude/instrucoes-caminho
+/.claude/regras-locais.md
 /modulos/conformidade/
 /MANUAL.md
 /FRASES-DE-CONFIRMACAO.md

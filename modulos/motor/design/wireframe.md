@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Wireframe |
-| Versão | 0.5.0 |
-| Data | 07-09-2026 |
+| Versão | 0.6.0 |
+| Data | 20-12-2026 |
 
 > Esqueleto de cada tela do motor — onde cada botão, texto e campo vai,
 > sem cor nem fonte ainda (passo 2 do método fixado em
@@ -181,14 +181,14 @@ Consequências).
 depois, fora de sessão, sem login (`EI-REG-06`).
 
 *Em detalhe técnico:* topo — três números lado a lado: erros, pulos,
-pausas, contados a partir do registro da sessão. Abaixo, três linhas
-de ação, empilhadas: "Exportar CSV", "Exportar PDF", "Compartilhar"
-(este último monta o `Intent` de `ReportShareIntent.kt`, já escrito).
-Na base da tela, "Voltar à navegação" — único jeito de sair dessa
-tela quando ela foi aberta a partir da navegação livre (fora de
-sessão); quando aberta ao final de uma sessão de verdade, essa mesma
-ação leva de volta pra Navegação (`DA-RET-02`), não pra sessão que já
-terminou.
+pausas, contados a partir do registro da sessão. Abaixo, duas linhas
+de ação, empilhadas: "Exportar" e "Compartilhar" — ver
+[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+Na base da tela, "Voltar à navegação" (mesma ADR) — único jeito de
+sair dessa tela quando ela foi aberta a partir da navegação livre
+(fora de sessão); quando aberta ao final de uma sessão de verdade,
+essa mesma ação leva de volta pra Navegação (`DA-RET-02`), não pra
+sessão que já terminou.
 
 ## Importar conteúdo (DA-RET-16)
 
@@ -231,5 +231,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.3.0 | 07-09-2026 | Botão "Importar conteúdo" acrescentado à tela de Navegação; segunda caixa de marcar ("Lembrar minha escolha nas próximas sessões") acrescentada à tela de Consentimento; lembrete não bloqueante de consentimento acrescentado à tela de Configuração da sessão. | Resolução de [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>) |
 | 0.4.0 | 07-09-2026 | Tela de Consentimento corrigida: "Continuar" deixa de ficar desabilitado até "Li e concordo" ser marcada — sempre habilitado. | Achado [findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos](<../docs/findings.md#2026-09-07-continuar-do-consentimento-bloqueia-a-sessao-inteira-sem-aceitar-os-termos>) |
 | 0.5.0 | 12-12-2026 | Licença sai da tabela de cabeçalho e passa a ser um rodapé, gerado pela peça `rodape` da prateleira. | Adoção da peça `rodape` da prateleira |
+| 0.6.0 | 20-12-2026 | Tela de Resultado atualizada — ver [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>). | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

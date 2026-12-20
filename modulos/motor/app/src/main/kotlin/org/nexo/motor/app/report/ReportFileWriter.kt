@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import org.nexo.motor.core.report.ReportFormat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -39,13 +40,13 @@ fun writeReportFile(
 }
 
 fun writeReportCsv(context: Context, fileName: String, csvContent: String, onWritten: (Uri) -> Unit) {
-    writeReportFile(context, fileName, "text/csv", onWritten) { outputStream ->
+    writeReportFile(context, fileName, ReportFormat.CSV.mimeType, onWritten) { outputStream ->
         outputStream.write(csvContent.toByteArray(Charsets.UTF_8))
     }
 }
 
 fun writeReportPdf(context: Context, fileName: String, document: PdfDocument, onWritten: (Uri) -> Unit) {
-    writeReportFile(context, fileName, "application/pdf", onWritten) { outputStream ->
+    writeReportFile(context, fileName, ReportFormat.PDF.mimeType, onWritten) { outputStream ->
         document.writeTo(outputStream)
     }
     document.close()

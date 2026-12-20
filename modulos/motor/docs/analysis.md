@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.36.0 |
-| Data | 16-12-2026 |
+| Versão | 0.38.0 |
+| Data | 20-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1681,6 +1681,121 @@ corrigidos direto depois de confirmados contra o próprio código.
   repositório por causa da investigação do agente de overfit.
 - Suíte completa rodada de novo depois de todas as correções, `BUILD SUCCESSFUL`.
 
+### <a id="2026-12-20-pesquisa-do-mecanismo-de-exportar-relatorio-sob-demanda"></a>2026-12-20 — Pesquisa do novo mecanismo de exportar relatório sob demanda, substituindo o salvamento automático
+
+**Levou a:** [decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>)
+
+*Resumo simples:* a pendência já registrada em `tasks.md` ("Ligar os botões de exportar/compartilhar
+da tela de Resultado...") ganhou, no meio do caminho, uma mudança bem maior do que só ligar os
+botões já existentes: abandonar de vez o salvamento automático de `decisions/0019`, trocando por um
+botão único de exportar (formato escolhido numa janela, vindo de dado, não fixo no código) e um
+aviso — nunca um bloqueio — antes de sair sem ter exportado nada. A primeira rodada de pesquisa
+partiu, por engano, de uma resposta já escolhida (confirmar que "a janela de salvar como do
+sistema" era a ferramenta certa) em vez do problema em si — apontado como erro de método antes de
+qualquer decisão nascer dali, refeito do zero numa segunda rodada.
+
+*Detalhe técnico:*
+- Primeira tentativa de pesquisa, descartada: buscas já formuladas citando `ACTION_CREATE_DOCUMENT`
+  e "Material Design dialog" pelo nome, em vez de perguntar, de forma neutra, o que de fato
+  precisava ser resolvido.
+- Segunda rodada, a partir do problema real ("como garantir que sempre sobre algo recuperável
+  depois, sem o aplicativo escrever nada sozinho"):
+  1. Comparação oficial entre `ACTION_CREATE_DOCUMENT` ("salvar como", a pessoa escolhe onde um
+     arquivo novo mora) e `ACTION_SEND` (entregar pronto pra outro aplicativo) — confirmado que são
+     mecanismos complementares, nunca um substituindo o outro (GOOGLE, [s.d.]a, [s.d.]c). Achado que
+     corrigiu uma suposição errada no meio do caminho: escrever direto na pasta pública "Downloads"
+     não exige nenhuma das duas janelas — já é permitido sem pedir permissão, desde o Android 10
+     (GOOGLE, [s.d.]b) — então o mecanismo de escrita já testado em `decisions/0019` não precisa
+     trocar, só o momento em que ele dispara.
+  2. Escrita automática dentro da área privada do próprio aplicativo (sem pedir nada) confirmada,
+     com fonte oficial, como livre de permissão e fora do tipo de risco que a regra de privacidade
+     do Android (armazenamento com escopo) existe pra evitar (GOOGLE, [s.d.]d) — considerada como
+     uma segunda camada de segurança, adiada por exigir uma tela nova de histórico dentro do NEXO,
+     fora do tamanho desta mudança.
+  3. O que fazer quando a pessoa tenta sair sem ter exportado nada: fonte reconhecida (Nielsen
+     Norman Group, já citada em `decisions/0032`/`decisions/0036`) recomenda avisar, nunca travar de
+     vez — travar é tratado como pior do que deixar a pessoa ir embora sem salvar (NIELSEN NORMAN
+     GROUP, [s.d.]a); a opção segura deve ficar em destaque, a opção que perde o trabalho deve ficar
+     secundária, discreta (NIELSEN NORMAN GROUP, [s.d.]b).
+  4. Checagem sem fonte externa, só de leitura da própria estrutura já decidida deste módulo: qual
+     tela cobre, sem exceção, as duas formas de uma sessão terminar (abandonada no meio, ou
+     concluída normal)? A tela de confirmação de saída (`DA-RET-15`) só cobre a primeira; a tela de
+     Resultado (`DA-RET-14`) é a única que cobre as duas, confirmado contra a tabela de encadeamento
+     de `architecture.md, Ponto de entrada real (MotorApp)` — por isso o aviso do ponto 3 mora ali,
+     nunca na tela de confirmação de saída, correção de uma primeira sugestão que tinha emparelhado
+     o aviso com a tela errada.
+- Nenhuma mudança de código feita nesta investigação — decisão registrada em `decisions/0054`;
+  escrever o botão, a janela de formato e o aviso de saída seguem como pendência em `tasks.md`.
+
+### <a id="2026-12-20-comparacao-com-implementacao-paralela-em-outra-branch"></a>2026-12-20 — Comparação com implementação paralela da mesma pendência, em outra branch
+
+**Levou a:** [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+nota de acompanhamento
+
+*Resumo simples:* ao preparar o commit da implementação do botão "Exportar", apareceu uma segunda
+branch, já enviada ao repositório remoto (`exportar-relatorio-acao-explicita`), atacando a mesma
+pendência de forma independente, com desenho próprio e documento de decisão próprio (número e
+arquivo diferentes do `decisions/0054` seguido aqui). Duas sessões diferentes resolveram a mesma
+pendência ao mesmo tempo, sem uma saber da outra — risco que o fluxo de trabalho deste projeto já
+existe pra evitar (branch própria por tarefa), mas que não impede duas tarefas diferentes
+escolherem o mesmo assunto. Comparados os dois desenhos, ponto a ponto, antes de decidir o que
+manter.
+
+*Detalhe técnico:*
+- Descoberto ao rodar `git log --all --graph` antes de reescrever o histórico desta branch (ver
+  entrada seguinte) — não fazia parte do plano original desta tarefa, só apareceu nessa checagem de
+  segurança já exigida antes de qualquer `rebase`.
+- Pontos em que a implementação da outra branch estava mais completa ou melhor fundamentada:
+  - Janela de escolha de formato com botão de marcar (uma bolinha por formato), uma opção já vindo
+    marcada por padrão, e confirmação separada do toque de seleção — nunca escrever o arquivo ao
+    simples toque no nome do formato. Fundamentado em fonte externa real (padrão "Export" do Carbon
+    Design System, guia de padrões de tela da IBM, recomendado quando existem de 2 a 5 formatos
+    possíveis) e no princípio de divulgação progressiva (Nielsen), já usado neste módulo. A
+    implementação original desta tarefa não tinha pré-seleção nem confirmação separada — qualquer
+    toque no nome do formato já disparava a escrita.
+  - Alternativa descartada, registrada com motivo técnico: abrir a tela nativa do Android de
+    "salvar arquivo" como a própria janela de escolha — não serve porque essa tela não deixa a
+    pessoa escolher o formato dentro dela.
+- Pontos em que a implementação original desta tarefa estava mais completa ou mais correta:
+  - A lista de formatos, na outra branch, continuava escrita à mão dentro do próprio Composable
+    (duas opções fixas, "CSV (planilha)"/"PDF (documento)", e dois parâmetros `onExportCsv`/
+    `onExportPdf` separados) — contraria o ponto 2 da Decisão de `decisions/0054` ("lista de
+    formatos vem de dado, nunca fixa na própria janela"), que esta tarefa já cumpria com
+    `ReportFormat.entries` desde a primeira versão.
+  - O aviso de saída sem ter exportado nem compartilhado (ponto 4 da Decisão) não existe na outra
+    branch — só o botão único "Exportar" e a janela de formato foram feitos lá, sem o aviso.
+- Resolvido adotando o padrão de interação (botão de marcar, pré-seleção, confirmação) da outra
+  branch, mantendo a lista vinda de dado e o aviso de saída já implementados aqui — nenhuma das
+  duas sozinha cobria tudo que `decisions/0054` já exige. `ReportFormat` ganha também `extension`/
+  `mimeType` como dado próprio (não existia em nenhuma das duas implementações originais),
+  consolidando tudo que é "dado sobre o formato" num lugar só.
+- A outra branch nunca teve a parte de configuração de ganchos do módulo de conformidade misturada
+  no commit (diferente desta, ver entrada seguinte) — mas isso é assunto de outra tarefa, não desta
+  comparação.
+
+### <a id="2026-12-20-remocao-de-commits-de-configuracao-de-ganchos-fora-de-escopo"></a>2026-12-20 — Remoção de dois commits de configuração de ganchos, fora do escopo desta tarefa
+
+**Levou a:** histórico desta branch reescrito (`git rebase --onto`), sem achado de documento
+
+*Resumo simples:* esta branch já tinha, antes de qualquer trabalho desta tarefa começar, dois
+commits que alteravam `.claude/CLAUDE.md` com a configuração do módulo de conformidade (ferramenta
+externa, com repositório próprio, fora deste projeto) — conteúdo que nunca foi versionado neste
+projeto e não deveria estar aqui. Confirmado que esta branch nunca tinha sido enviada ao
+repositório remoto antes, então reescrever o histórico local é seguro (mesma regra já registrada no
+`CLAUDE.md` da raiz, seção "Histórico do git").
+
+*Detalhe técnico:*
+- `git log --all --graph` mostrou os dois commits (`2dac05c`, `f9afd16`) entre o ponto em que esta
+  branch nasceu (`157b54b`, mesmo topo de `develop`) e o commit da implementação desta tarefa.
+- `git ls-remote origin ligar-botoes-exportar-resultado` não devolveu nada — confirma que a branch
+  nunca foi enviada, sem risco de divergir de uma cópia já pública.
+- Resolvido com `git rebase --onto 157b54b f9afd16 ligar-botoes-exportar-resultado` — remove os dois
+  commits do meio do histórico, recriando só o commit da implementação em cima do topo real de
+  `develop`.
+- A configuração de ganchos em si continua existindo e funcionando só nesta máquina, fora do
+  controle de versão deste projeto — não é responsabilidade desta tarefa decidir onde ela mora de
+  verdade (já existe outra tarefa, em outra worktree, cuidando disso).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1726,5 +1841,7 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.34.0 | 16-12-2026 | Acrescentada a investigação da revisão de PR da conversão da hierarquia em entradas de navegação — cinco achados reais, corrigidos direto. | Revisão de PR (`/revisar-pr`, quatro assistentes) |
 | 0.35.0 | 16-12-2026 | Acrescentada a investigação que confirma, com teste ao vivo, que o limite do Robolectric com `PdfDocument` (já conhecido) também bloqueia teste de integração de `MotorApp()` depois de ligar `SessionViewModel` de verdade. | Resolução da pendência "Ligar `SessionViewModel` de verdade..." |
 | 0.36.0 | 16-12-2026 | Acrescentadas duas investigações: o acesso real da tela de jogo à imagem do fotograma, fechando o ponto 4 de `decisions/0038`; e a revisão de quatro agentes desse mesmo PR (DRY, valores fixos, overfit nos testes, cadeia documental), com três achados reais corrigidos direto. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>); revisão de PR (quatro assistentes) |
+| 0.37.0 | 20-12-2026 | Acrescentada a investigação do novo mecanismo de exportar relatório sob demanda — primeira rodada de pesquisa descartada por partir de uma resposta já escolhida em vez do problema; segunda rodada, neutra, confirma mecanismo de escrita existente, área privada como alternativa adiada, recomendação de avisar (nunca travar) antes de sair sem exportar, e qual tela cobre as duas formas de a sessão terminar. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.38.0 | 20-12-2026 | Acrescentadas duas investigações: comparação com implementação paralela da mesma pendência numa branch diferente (padrão de interação da janela de formato adotado, lista de dado e aviso de saída mantidos); remoção de dois commits de configuração de ganchos, fora do escopo desta tarefa, do histórico desta branch. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

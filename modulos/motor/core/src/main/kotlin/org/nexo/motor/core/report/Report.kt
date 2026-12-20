@@ -2,6 +2,17 @@ package org.nexo.motor.core.report
 
 import org.nexo.motor.core.session.SessionEvent
 
+// decisions/0054, ponto 2: formatos disponíveis pra exportação, vindos de dado (esta lista),
+// nunca escritos à mão na janela de escolha -- acrescentar um formato novo significa acrescentar
+// um item aqui, não reescrever a tela. `label`, `extension` e `mimeType` nunca são calculados um a
+// partir do outro (o nome mostrado na tela pode mudar por outro motivo -- tradução, estilo -- sem
+// a extensão nem o tipo MIME do arquivo poderem mudar junto) -- os três são valores próprios,
+// independentes, cada um escrito uma vez só, aqui.
+enum class ReportFormat(val label: String, val extension: String, val mimeType: String) {
+    CSV("CSV", "csv", "text/csv"),
+    PDF("PDF", "pdf", "application/pdf"),
+}
+
 data class EventConfiguration(
     val eventName: String,
     val skipEnabled: Boolean,

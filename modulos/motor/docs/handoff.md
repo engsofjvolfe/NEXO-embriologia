@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.73.0 |
-| Data | 18-12-2026 |
+| Versão | 0.75.0 |
+| Data | 20-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -187,6 +187,11 @@
 - [decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) —
   mecanismo do pedido de permissão de Bluetooth em tempo de execução
   decidido, com fonte oficial.
+- [decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) —
+  relatório exportado só sob pedido explícito da pessoa, nunca sozinho.
+- [app/src/main/kotlin/org/nexo/motor/app/ui/ResultScreen.kt](<../app/src/main/kotlin/org/nexo/motor/app/ui/ResultScreen.kt>) —
+  resolução de decisions/0054: botão "Exportar", janela de formato e
+  aviso de saída sem exportar, implementados e testados.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -279,5 +284,7 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.71.0 | 18-12-2026 | Nenhuma mudança de conteúdo — reordenação da sequência de edição, mantendo este arquivo como o último tocado dentro do módulo, depois de tasks.md ser ajustado na mesma tarefa. | Fechamento da mesma tarefa |
 | 0.72.0 | 18-12-2026 | Acrescentado ponteiro para decisions/0053. | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) — mecanismo do pedido de permissão de Bluetooth decidido (pesquisa em fonte oficial); escrita do código em si segue como pendência própria |
 | 0.73.0 | 19-12-2026 | Nenhum ponteiro novo (`decisions/0053`, `MotorApp.kt`, `SessionGameScreen.kt`, `pitfalls.md` e `tasks.md` já citados). | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) — pedido de permissão de Bluetooth escrito, com testes novos; suíte completa rodada ao vivo (`BUILD SUCCESSFUL`, com recompilação forçada) |
+| 0.74.0 | 20-12-2026 | Acrescentado ponteiro para decisions/0054. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.75.0 | 20-12-2026 | Acrescentado ponteiro para `ResultScreen.kt`. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

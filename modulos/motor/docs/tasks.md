@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.87.0 |
-| Data | 18-12-2026 |
+| Versão | 0.89.0 |
+| Data | 20-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,25 +48,26 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Ligar os botões de exportar/compartilhar da tela de Resultado
-      aos arquivos já escritos e testados — hoje não fazem nada.**
+- [ ] **Avaliar guardar uma cópia automática do relatório na área
+      privada do aplicativo, com uma tela de histórico pra reabrir
+      depois.**
 
-      *Resumo simples:* "Exportar CSV", "Exportar PDF" e "Compartilhar"
-      continuam sem efeito nenhum ao tocar.
+      *Resumo simples:* alternativa real, adiada, não descartada.
 
-      *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-16-botoes-de-exportar-compartilhar-do-resultado-continuam-sem-ligacao>).
+      *Detalhe técnico:* contexto completo em
+      [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
 
-- [ ] **Escrever o teste instrumentado de "sair"/"terminar sessão" até
-      chegar na tela de Resultado, pelo `MotorApp()` real.**
+- [ ] **Escrever o teste instrumentado de exportar/compartilhar em
+      formato PDF a partir da tela de Resultado, pelo `MotorApp()`
+      real.**
 
-      *Resumo simples:* esse trecho não dá mais pra testar com a
-      ferramenta sem aparelho já usada no resto do módulo.
+      *Resumo simples:* só o caminho que desenha o PDF de verdade
+      continua sem teste automatizado.
 
-      *Detalhe técnico:* mesmo limite do item abaixo
-      ("Escrever os testes instrumentados de `ReportPdfRenderer.kt`..."),
-      alcançado agora por um caminho novo — achado completo em
-      [findings.md](<findings.md#2026-12-16-robolectric-nao-simula-pdfdocument-tambem-bloqueia-teste-de-integracao-do-motorapp>).
+      *Detalhe técnico:* mesmo limite já registrado na pendência
+      "Escrever os testes instrumentados de `ReportPdfRenderer.kt`...",
+      logo abaixo — achado em
+      [findings.md](<findings.md#2026-12-20-confirmar-saida-deixa-de-exigir-aparelho-para-o-caminho-sem-pdf>).
       Nenhum arquivo de teste instrumentado escrito ainda.
 
 - [ ] **Decidir o que acontece quando um tema "com ordem" não tem
@@ -407,6 +408,32 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Escrever o código do botão "Exportar", da janela de escolha de
+      formato e do aviso de saída da tela de Resultado.** Resolvido —
+      ver [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+      `ResultScreen` ganha um botão só, "Exportar" (no lugar de
+      "Exportar CSV"/"Exportar PDF"), que abre uma janela com a lista
+      de formatos vinda de dado (`ReportFormat.entries`, `core/report`)
+      — botão de marcar por formato, um já vindo marcado por padrão, e
+      um botão "Confirmar" separado é a única ação que escreve o
+      arquivo de verdade; "Voltar à navegação" mostra o aviso (exportar
+      em destaque, sair sem exportar secundário) só quando nada foi
+      exportado nem compartilhado ainda. `MotorApp.kt` guarda o CSV/
+      PDF já montados por `onExitConfirmed` em memória (`ReportContent`)
+      até a pessoa pedir "Exportar"/"Compartilhar" — nunca escreve
+      sozinho. `ReportFormat` ganha `extension`/`mimeType` como dado
+      próprio, ao lado do nome mostrado — `ReportFileWriter.kt` para de
+      escrever `"text/csv"`/`"application/pdf"` direto no código.
+      Padrão de interação da janela (botão de marcar, pré-seleção,
+      confirmação separada) comparado e ajustado contra uma implementação
+      paralela da mesma pendência, feita numa branch diferente — ver
+      [analysis.md](<analysis.md#2026-12-20-comparacao-com-implementacao-paralela-em-outra-branch>).
+      Efeito colateral revelado no caminho: confirmar a saída
+      dentro do `MotorApp()` real deixa de exigir aparelho pro caminho
+      sem PDF — ver
+      [findings.md](<findings.md#2026-12-20-confirmar-saida-deixa-de-exigir-aparelho-para-o-caminho-sem-pdf>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug`, `BUILD SUCCESSFUL`.
 - [x] **Escrever o pedido de permissão de Bluetooth em tempo de
       execução, no momento de iniciar uma sessão.** Resolvido — ver
       [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
@@ -1042,5 +1069,7 @@ como mudança de conteúdo real. -->
 | 0.85.0 | 18-12-2026 | Pendência "Ligar a leitura de peça (NFC ou Bluetooth) ao `SessionViewModel` real" resolvida — movida para Resolvidas. Pendência nova "Escrever o pedido de permissão de Bluetooth em tempo de execução" acrescentada em seu lugar. | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.86.0 | 18-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" ganha ponteiro pra ADR nova — mecanismo decidido, texto "sem desenho ainda" removido; falta só a escrita do código. | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 | 0.87.0 | 19-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" resolvida — movida para Resolvidas, com os testes novos e a armadilha de ferramenta encontrada no caminho. | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
+| 0.88.0 | 20-12-2026 | Pendência "Ligar os botões de exportar/compartilhar..." reescrita, ponteiro pra ADR nova. Pendência nova acrescentada (cópia automática privada, adiada). | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.89.0 | 20-12-2026 | Pendência do botão "Exportar"/janela de formato/aviso de saída resolvida — movida para Resolvidas. Pendência do teste instrumentado de sair/terminar sessão estreitada: só o caminho que desenha PDF de verdade continua sem teste automatizado. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

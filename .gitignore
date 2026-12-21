@@ -1,5 +1,3 @@
-.claude/worktrees/
-
 # Dados de configuracao das pecas da prateleira (ferramenta externa,
 # central, nunca copiada pra dentro deste projeto) que este projeto usa
 # -- cada pasta aqui dentro diz, pra uma peca, o que e deste projeto
@@ -19,12 +17,7 @@ local.properties
 # parte do projeto NEXO em si, continuam existindo e funcionando neste
 # computador, so nao vao mais para o repositorio remoto.
 /scripts/
-/.claude/agents/
-/.claude/hooks/
-/.claude/settings.json
-/.claude/skills/
-/.claude/instrucoes-caminho
-/.claude/regras-locais.md
+/.claude/
 /modulos/conformidade/
 /MANUAL.md
 /FRASES-DE-CONFIRMACAO.md

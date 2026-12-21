@@ -143,8 +143,7 @@
   `configurar-protecao-branch.sh`, `scripts/`, gabarito de PR,
   configuração de estilo de prosa) retirados do envio para o
   repositório remoto, por terem subido por engano -- seguem existindo
-  e funcionando só neste computador. `.claude/CLAUDE.md` continua no
-  repositório remoto.
+  e funcionando só neste computador.
 - As 17 entradas de tela do motor estão escritas, testadas e
   encadeadas de verdade no aplicativo — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).

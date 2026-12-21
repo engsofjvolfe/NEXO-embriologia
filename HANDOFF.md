@@ -196,6 +196,11 @@
 - Botão "Exportar", janela de formato e aviso de saída sem exportar da
   tela de Resultado do motor implementados e testados — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Lacuna consciente, deixada em aberto na mudança acima, contra duas
+  exigências aprovadas (sempre sobra relatório recuperável depois),
+  fechada: cópia automática e escondida do relatório mais recente,
+  sem tela de histórico — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

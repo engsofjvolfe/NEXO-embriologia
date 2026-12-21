@@ -85,6 +85,36 @@
       já aprovado, que é imutável (ver
       [docs/docs-VMODEL-visao-geral/README.md](<docs/docs-VMODEL-visao-geral/README.md>)).
 
+- [ ] **Corrigir o "branch padrão" do repositório remoto — aponta pra
+      um lugar errado, fazendo toda worktree nova nascer
+      desatualizada.**
+
+      *Resumo simples:* toda vez que uma cópia de trabalho nova é
+      criada pra uma tarefa, ela deveria começar do ponto mais
+      recente de `develop`. Hoje, às vezes, ela começa de um ponto
+      bem mais antigo — faltando dezenas de decisões e documentos já
+      prontos — porque a ferramenta usa o "branch padrão" configurado
+      no repositório remoto como ponto de partida, e esse branch
+      padrão está apontando pra uma branch velha
+      (`formalizar-versao-templates`), não pra `develop`.
+
+      *Detalhe técnico:* confirmado ao vivo em 21-12-2026
+      (`git symbolic-ref refs/remotes/origin/HEAD` devolveu
+      `refs/remotes/origin/formalizar-versao-templates`, enquanto
+      `develop` local já estava idêntico ao `develop` remoto — então
+      não é o caso já conhecido de "develop local sem fetch"). Esse é
+      um motivo a mais, além dos três já registrados numa memória
+      local deste projeto (fora do controle de versão —
+      `RASTREIO/worktrees/enterworktree_parte_de_main.md`), pra uma
+      worktree nova nascer do lugar errado. Corrigir exige mudar a
+      branch padrão do repositório no próprio GitHub (ou via
+      `gh repo edit --default-branch develop`) — ação em sistema
+      externo, fora do escopo de qualquer tarefa de documentação;
+      registrada aqui só como pendência, sem corrigir sozinho. Até
+      corrigir, toda `EnterWorktree`/`git worktree add` precisa ser
+      conferida contra a ponta real de `develop` antes de escrever
+      qualquer coisa.
+
 - [ ] **Desenhar e construir o preview isolado do projeto.**
 
       *Resumo simples:* `modulos/preview/`, citado no `CLAUDE.md`

@@ -164,6 +164,16 @@ própria janela de escolha).
 não repetidos aqui, em
 [analysis.md#2026-12-20-comparacao-com-implementacao-paralela-em-outra-branch](<../docs/analysis.md#2026-12-20-comparacao-com-implementacao-paralela-em-outra-branch>).
 
+**Nota de acompanhamento (21-12-2026):**
+
+*Resumo simples:* a lacuna consciente registrada acima, contra `EI-REG-05`/`EI-REG-06`
+(nada sobra se a pessoa sair sem exportar depois de avisada), deixa de existir. O
+aplicativo passa a guardar, sozinho e escondido, uma cópia do relatório mais recente —
+sem reabrir nenhuma das decisões já tomadas aqui.
+
+*Detalhe técnico:* não repetido aqui, ver
+[decisions/0055](<0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
+
 ## Referências
 
 Fontes externas consultadas para esta decisão, no formato definido pela

@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.38.0 |
-| Data | 20-12-2026 |
+| Versão | 0.39.0 |
+| Data | 21-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1796,6 +1796,42 @@ repositório remoto antes, então reescrever o histórico local é seguro (mesma
   controle de versão deste projeto — não é responsabilidade desta tarefa decidir onde ela mora de
   verdade (já existe outra tarefa, em outra worktree, cuidando disso).
 
+### <a id="2026-12-21-releitura-da-lacuna-deixada-por-decisions-0054"></a>2026-12-21 — Releitura da lacuna deixada por `decisions/0054` contra `EI-REG-05`/`EI-REG-06`
+
+**Levou a:** [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>)
+
+*Resumo simples:* a pendência "Avaliar guardar uma cópia automática do relatório... com uma tela
+de histórico" presumia, desde que foi escrita em `decisions/0054`, que fechar a lacuna contra
+`EI-REG-05`/`EI-REG-06` exigia uma tela nova inteira. Reler o texto exato da exigência, e comparar
+com uma decisão já aceita deste mesmo módulo, mostrou que o tamanho real do que falta é bem menor.
+
+*Detalhe técnico:*
+- Primeiro passo, antes de decidir qualquer coisa: reler `decisions/0054` e `decisions/0019` por
+  completo, sem presumir que a pendência registrada ali já estava certa no tamanho. `decisions/0054`
+  já registra, no próprio texto, que a troca do salvamento automático pelo pedido explícito "cria uma
+  tensão real" com `EI-REG-05`/`EI-REG-06`, e que a cópia automática "não foi descartada por não
+  funcionar, só adiada... fica registrada como possibilidade futura... não decidida aqui" — ou seja,
+  a pendência nunca foi "já resolvida pelo aviso", como uma leitura rápida poderia sugerir.
+- `EI-REG-06` ("Especificação", seção 6.13), lido ao pé da letra, fala no singular — "o próprio
+  relatório", "quantas vezes quiser" — sobre reabrir o relatório *daquela sessão*, nunca uma lista de
+  sessões passadas. Checado contra os quatro documentos da cascata (Conceito, Requisitos,
+  Especificação, Projeto Arquitetônico): nenhum deles menciona histórico de mais de uma sessão.
+  Conclusão: a "tela de histórico" que `decisions/0054` presumiu necessária nunca foi exigida por
+  nenhum documento aprovado — só não perder a sessão mais recente.
+- Checada a preocupação de privacidade que motivaria hesitar em guardar uma cópia que a pessoa não
+  pediu (o lado oposto da tensão, levantado antes de confirmar que havia mesmo uma tensão real):
+  `EI-REG-04` já exige que o dado do próprio jogo seja sempre registrado, com ou sem consentimento de
+  identificação; `EI-REG-08` já garante que qualquer dado da pessoa, nesse mesmo aparelho, fica sob o
+  controle de exclusão dela. Guardar mais uma cópia, no mesmo aparelho, sob o mesmo controle, não
+  introduz risco novo — a tensão inicialmente levantada já estava coberta por regra existente.
+- A peça técnica que faltava (guardar algo sozinho, sem pedir nada, numa área que só o aplicativo
+  acessa) já existe e já foi testada em `decisions/0046`, pro pacote de conteúdo importado — reaproveitada
+  aqui pro relatório, sem pesquisa nova. Por essa razão, e pela anterior, nenhuma pesquisa externa foi
+  aberta nesta investigação — a resposta já estava nos próprios documentos aprovados e numa decisão já
+  aceita deste módulo.
+- Nenhuma mudança de código feita nesta investigação — decisão registrada em `decisions/0055`;
+  escrever o código em si segue como pendência em `tasks.md`.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1843,5 +1879,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.36.0 | 16-12-2026 | Acrescentadas duas investigações: o acesso real da tela de jogo à imagem do fotograma, fechando o ponto 4 de `decisions/0038`; e a revisão de quatro agentes desse mesmo PR (DRY, valores fixos, overfit nos testes, cadeia documental), com três achados reais corrigidos direto. | Resolução de [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>); revisão de PR (quatro assistentes) |
 | 0.37.0 | 20-12-2026 | Acrescentada a investigação do novo mecanismo de exportar relatório sob demanda — primeira rodada de pesquisa descartada por partir de uma resposta já escolhida em vez do problema; segunda rodada, neutra, confirma mecanismo de escrita existente, área privada como alternativa adiada, recomendação de avisar (nunca travar) antes de sair sem exportar, e qual tela cobre as duas formas de a sessão terminar. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.38.0 | 20-12-2026 | Acrescentadas duas investigações: comparação com implementação paralela da mesma pendência numa branch diferente (padrão de interação da janela de formato adotado, lista de dado e aviso de saída mantidos); remoção de dois commits de configuração de ganchos, fora do escopo desta tarefa, do histórico desta branch. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.39.0 | 21-12-2026 | Acrescentada a releitura da lacuna deixada por `decisions/0054` contra `EI-REG-05`/`EI-REG-06` — texto de `EI-REG-06` lido no singular (reabrir a sessão mais recente, não histórico de várias), preocupação de privacidade já coberta por regra existente, mecanismo de guarda escondida já testado em `decisions/0046`, nenhuma pesquisa externa necessária. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

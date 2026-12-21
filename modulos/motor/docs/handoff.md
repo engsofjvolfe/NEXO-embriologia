@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.75.0 |
-| Data | 20-12-2026 |
+| Versão | 0.76.0 |
+| Data | 21-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -192,6 +192,11 @@
 - [app/src/main/kotlin/org/nexo/motor/app/ui/ResultScreen.kt](<../app/src/main/kotlin/org/nexo/motor/app/ui/ResultScreen.kt>) —
   resolução de decisions/0054: botão "Exportar", janela de formato e
   aviso de saída sem exportar, implementados e testados.
+- [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) —
+  lacuna deixada por decisions/0054 contra EI-REG-05/EI-REG-06
+  fechada: cópia automática e escondida do relatório mais recente,
+  sem tela de histórico. Escrita do código em si segue como
+  pendência própria.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -286,5 +291,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.73.0 | 19-12-2026 | Nenhum ponteiro novo (`decisions/0053`, `MotorApp.kt`, `SessionGameScreen.kt`, `pitfalls.md` e `tasks.md` já citados). | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) — pedido de permissão de Bluetooth escrito, com testes novos; suíte completa rodada ao vivo (`BUILD SUCCESSFUL`, com recompilação forçada) |
 | 0.74.0 | 20-12-2026 | Acrescentado ponteiro para decisions/0054. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.75.0 | 20-12-2026 | Acrescentado ponteiro para `ResultScreen.kt`. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.76.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0055. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

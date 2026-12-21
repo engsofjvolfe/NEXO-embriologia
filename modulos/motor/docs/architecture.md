@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.68.0 |
-| Data | 20-12-2026 |
+| Versão | 0.69.0 |
+| Data | 21-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -737,6 +737,12 @@ core/report/
               escapado conforme RFC 4180 (DA-REG-01), terminador de linha CRLF
               buildReportPdfLines(configuration, log: List<SessionEvent>): List<String> —
               uma linha de texto por item; app/report desenha cada linha, nunca decide o texto
+  PendingReport.kt   PendingReport(csv: String, pdfLines: List<String>) — mesmo conteúdo das
+              duas funções acima, embrulhado pra persistir; savePendingReport(file: File,
+              report: PendingReport), loadPendingReport(file: File): PendingReport?,
+              deletePendingReport(file: File) — mesmo padrão de java.io.File já usado em
+              core/session (decisions/0010) e core/content (decisions/0046), nunca API de
+              armazenamento do Android — decisions/0055
 ```
 
 API do lado `app` — só aqui existe classe do Android:
@@ -752,6 +758,10 @@ app/report/
                           antes disso), sempre entregando um content:// Uri pro callback
   ReportShareIntent.kt    buildReportShareIntent(csvUri, pdfUri): Intent — ACTION_SEND_MULTIPLE,
                           tipo genérico "*/*", decisão 4 de decisions/0019
+  PendingReportFile.kt    caminho real (context.filesDir) do arquivo que guarda o
+                          PendingReport pendente — único lugar que conhece esse caminho,
+                          mesma separação já usada em SessionStatePersistence/
+                          ContentPackageStorage — decisions/0055
 ```
 
 `AndroidManifest.xml` ganha `WRITE_EXTERNAL_STORAGE` com
@@ -760,6 +770,14 @@ NFC. A tela de Resultado já chama esse código de verdade, sob pedido
 explícito da pessoa; desenho e motivo completos em
 [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
 não repetidos aqui.
+
+No mesmo instante em que monta o conteúdo em memória, o aplicativo também chama
+`savePendingReport` sozinho, sem pedir nada — uma cópia escondida, só na área privada do
+aplicativo, nunca na pasta pública "Downloads". Essa cópia existe só pra garantir que
+sempre sobra algo recuperável, mesmo que a pessoa nunca peça "Exportar"; some de novo
+assim que deixar de ser necessária (exportada, compartilhada, ou descartada de propósito
+numa segunda chance de decidir). Mecanismo completo, incluindo onde isso se liga ao
+lançamento do aplicativo: [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
 
 Lado `core` testável com `kotlin-test` + JUnit Jupiter
 ([decisions/0005](<../decisions/0005-abordagem-de-teste-do-nucleo-do-motor.md>)),
@@ -1018,13 +1036,21 @@ navegação já escritas com a tela de jogo.
 [decisions/0040](<../decisions/0040-mecanismo-de-navegacao-entre-telas-do-motor.md>). `MotorApp()`
 verifica, na primeira composição, se existe um arquivo de sessão pausada em disco
 (`loadSessionState`, `core/session`, decisions/0010) — havendo um, a tela inicial é
-`AppScreen.Paused` (`PausedSessionScreen`); não havendo, é `AppScreen.Navigation`
-(`NavigationScreen`) — implementação direta de EI-NAV-01/EI-NAV-02, sem alternativa de desenho.
+`AppScreen.Paused` (`PausedSessionScreen`); não havendo, verifica se existe um
+`PendingReport` salvo (`loadPendingReport`, `core/report`, decisions/0055) — havendo um, a
+tela inicial é a própria `AppScreen.Result` (`ResultScreen`) já existente, carregada com
+aquele relatório, nunca uma tela nova; não havendo nenhum dos dois, é
+`AppScreen.Navigation` (`NavigationScreen`) — implementação direta de EI-NAV-01/EI-NAV-02,
+estendida por decisions/0055 pro caso do relatório pendente.
 
 Encadeamento das telas já escritas, conferido contra o protótipo navegável já validado
 (decisions/0036, `design/prototipo-navegavel.js`):
 
 ```
+(abertura do app)       sessão pausada existe -> AppScreen.Paused
+                          sem sessão pausada, PendingReport existe -> AppScreen.Result,
+                          carregado com aquele relatório (decisions/0055)
+                          sem os dois -> AppScreen.Navigation
 AppScreen.Paused         "Retomar" -> AppScreen.Game
                           "Sair da sessão" -> deleteSessionState (core/session) -> AppScreen.Navigation
 AppScreen.Navigation     tocar numa entrada expansível (instância/tema) -> expande/recolhe, continua
@@ -1041,9 +1067,12 @@ AppScreen.Game           pausar -> AppScreen.Paused
                           saída confirmada -> AppScreen.Result
                           continuar, hasNextEvent true -> continua em AppScreen.Game
                           continuar, hasNextEvent false -> AppScreen.Result
-AppScreen.Result         "Voltar à navegação", já exportado/compartilhado -> AppScreen.Navigation
+AppScreen.Result         "Voltar à navegação", já exportado/compartilhado -> AppScreen.Navigation,
+                          deletePendingReport se este Resultado veio da abertura do app
+                          (decisions/0055)
                           "Voltar à navegação", nada exportado/compartilhado ainda -> aviso
-                          (decisions/0054) antes de continuar
+                          (decisions/0054) antes de continuar; confirmando sair mesmo assim
+                          vindo da abertura do app -> deletePendingReport (decisions/0055)
 ```
 
 O gatilho de `AppScreen.ImportContent` e de `AppScreen.Consent`, incluindo o mecanismo de lembrar a
@@ -1122,6 +1151,10 @@ fora de propósito naquela tarefa, registrada em [findings.md](findings.md) e re
 `onExitConfirmed` já monta, e liga `ResultScreen` a `exportReportFormat`/`shareReport`
 (`MotorApp.kt`, novos) — desenho completo, motivo e alternativas descartadas, não repetidos aqui:
 [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+Essa mesma montagem agora também grava, sozinha, um `PendingReport` na área privada do
+aplicativo — garantia extra, independente de a pessoa ainda estar naquela tela ou já ter
+saído; mecanismo completo em
+[decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
 
 `MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
 chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
@@ -1372,5 +1405,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.66.0 | 18-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha parágrafo novo: terceiro parâmetro de `MotorApp()` (`shouldShowBluetoothPermissionRationale`), ordem de checagem de permissão antes de ativar a sessão, explicação mostrada numa camada própria dentro do `Box` de `SessionGameScreen`, visível independente de qual `SessionScreen` está em tela (nunca amarrada a um estado específico como `AwaitingAttempt`, já que o pedido acontece antes de a tela chegar lá). | Resolução de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 | 0.67.0 | 20-12-2026 | Seção do pacote `report` corrigida: a chamada ao código de exportar/compartilhar segue pendente, mas o gatilho deixa de ser automático. Tabela de encadeamento de "Ponto de entrada real (MotorApp)" ganha a condição nova no "Voltar à navegação" da tela de Resultado. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.68.0 | 20-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o ponteiro pro mecanismo real de exportar/compartilhar, substituindo a pendência registrada na linha anterior; API pública do pacote `report` (`core/report/Report.kt`) ganha `ReportFormat`, que faltava na listagem. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.69.0 | 21-12-2026 | Pacote `report` ganha `PendingReport` (core) e `PendingReportFile` (app) — cópia automática e escondida do relatório mais recente, na área privada do aplicativo. Seção "Ponto de entrada real (MotorApp)" estendida: abertura do app passa a checar também um relatório pendente, depois da checagem de sessão pausada, abrindo direto em `AppScreen.Result` quando existir; tabela de encadeamento ganha as duas chamadas a `deletePendingReport`. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

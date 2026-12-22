@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.89.0 |
-| Data | 20-12-2026 |
+| Versão | 0.90.0 |
+| Data | 21-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,14 +48,20 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Avaliar guardar uma cópia automática do relatório na área
-      privada do aplicativo, com uma tela de histórico pra reabrir
-      depois.**
+- [ ] **Escrever o código de `decisions/0055` (cópia automática e
+      escondida do relatório mais recente, e a checagem no
+      lançamento do aplicativo).**
 
-      *Resumo simples:* alternativa real, adiada, não descartada.
+      *Resumo simples:* o mecanismo já foi decidido — falta só
+      escrever de verdade.
 
-      *Detalhe técnico:* contexto completo em
-      [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
+      *Detalhe técnico:* `core/report.PendingReport` e as três
+      funções (`savePendingReport`/`loadPendingReport`/
+      `deletePendingReport`), o caminho real do arquivo em `app`, a
+      checagem nova em `MotorApp()` (depois da checagem de sessão
+      pausada) e a ligação com `ResultScreen` já existente — ver
+      [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
+      Nenhum arquivo de código escrito ainda.
 
 - [ ] **Escrever o teste instrumentado de exportar/compartilhar em
       formato PDF a partir da tela de Resultado, pelo `MotorApp()`
@@ -408,6 +414,15 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Avaliar guardar uma cópia automática do relatório na área
+      privada do aplicativo, com uma tela de histórico pra reabrir
+      depois.** Resolvido — ver
+      [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
+      Cópia automática: sim, escondida, só na área privada do
+      aplicativo. Tela de histórico: não — nenhum documento aprovado
+      exige reabrir mais de uma sessão passada, só a mais recente;
+      reaproveita a própria `ResultScreen` já existente, sem tela
+      nova. Escrever o código em si vira pendência própria, acima.
 - [x] **Escrever o código do botão "Exportar", da janela de escolha de
       formato e do aviso de saída da tela de Resultado.** Resolvido —
       ver [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
@@ -1071,5 +1086,6 @@ como mudança de conteúdo real. -->
 | 0.87.0 | 19-12-2026 | Pendência "Escrever o pedido de permissão de Bluetooth em tempo de execução" resolvida — movida para Resolvidas, com os testes novos e a armadilha de ferramenta encontrada no caminho. | Implementação de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) |
 | 0.88.0 | 20-12-2026 | Pendência "Ligar os botões de exportar/compartilhar..." reescrita, ponteiro pra ADR nova. Pendência nova acrescentada (cópia automática privada, adiada). | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.89.0 | 20-12-2026 | Pendência do botão "Exportar"/janela de formato/aviso de saída resolvida — movida para Resolvidas. Pendência do teste instrumentado de sair/terminar sessão estreitada: só o caminho que desenha PDF de verdade continua sem teste automatizado. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.90.0 | 21-12-2026 | Pendência "Avaliar guardar uma cópia automática do relatório..." resolvida — movida para Resolvidas: cópia automática sim, tela de histórico não. Pendência nova acrescentada em seu lugar, só pra escrever o código. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -3,12 +3,13 @@ package org.nexo.motor.app.report
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
-import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -16,24 +17,36 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class ReportFileWriterTest {
 
+    // O conteúdo é conferido dentro do próprio aviso (onWritten): quando o aviso chega, o arquivo
+    // já está escrito inteiro -- nunca antes.
     @Test
-    fun `DA-ARM-01 - writeReportCsv escreve o conteudo no armazenamento local, caminho novo`() {
+    fun `DA-ARM-01 - writeReportCsv escreve o conteudo no armazenamento local antes de avisar, caminho novo`() {
         val application = RuntimeEnvironment.getApplication()
-        val resolver = application.contentResolver
-
-        // ShadowContentResolver.insert() sem provedor registrado devolve um
-        // endereço proprio, previsivel: a URI base + "/" + contador (1 na
-        // primeira chamada de um teste novo).
-        val expectedUri = Uri.parse(MediaStore.Downloads.EXTERNAL_CONTENT_URI.toString() + "/1")
-        val outputStream = ByteArrayOutputStream()
-        shadowOf(resolver).registerOutputStream(expectedUri, outputStream)
+        val saida = registrarSaidaDoPrimeiroArquivoExportado()
 
         var receivedUri: Uri? = null
+        var conteudoNoAviso: String? = null
         val csvContent = "posicao,evento,momento\n1,Evento A,1000\n"
-        writeReportCsv(application, "relatorio.csv", csvContent) { uri -> receivedUri = uri }
+        writeReportCsv(application, "relatorio.csv", csvContent) { uri ->
+            receivedUri = uri
+            conteudoNoAviso = saida.toString(Charsets.UTF_8.name())
+        }
 
-        assertEquals(expectedUri, receivedUri)
-        assertEquals(csvContent, outputStream.toString(Charsets.UTF_8.name()))
+        assertEquals(primeiroEnderecoDeArquivoExportado(), receivedUri)
+        assertEquals(csvContent, conteudoNoAviso)
+    }
+
+    // O aviso de arquivo escrito (onWritten) só chega com o conteúdo escrito de verdade -- nunca
+    // quando o Android cria a entrada na pasta pública mas não abre o arquivo de destino.
+    @Test
+    fun `writeReportCsv nao avisa arquivo escrito quando o Android nao abre o arquivo de destino`() {
+        val application = RuntimeEnvironment.getApplication()
+        Robolectric.setupContentProvider(DestinationNotOpenedProvider::class.java, MediaStore.AUTHORITY)
+        var avisado = false
+
+        writeReportCsv(application, "relatorio.csv", "conteudo") { avisado = true }
+
+        assertFalse(avisado)
     }
 
     @Test

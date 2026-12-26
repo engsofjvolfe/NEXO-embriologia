@@ -21,7 +21,9 @@ import org.nexo.motor.core.content.ContentTheme
 import org.nexo.motor.core.content.Frame
 import org.nexo.motor.core.hierarchy.Ordering
 import org.nexo.motor.core.report.EventConfiguration
+import org.nexo.motor.core.report.PendingReport
 import org.nexo.motor.core.report.SessionConfiguration
+import org.nexo.motor.core.session.SessionEvent
 import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.loadSessionState
 import java.io.File
@@ -108,12 +110,22 @@ class SessionViewModelTest {
         content: ContentInstance = sampleContent(),
         configuration: SessionConfiguration = sampleConfiguration(),
         stateFile: File = tempStateFile(),
+        now: () -> Long = System::currentTimeMillis,
     ): SessionViewModel = SessionViewModel(
         instance = content,
         configuration = configuration,
         initialState = sampleInitialState(),
         pausedStateFile = stateFile,
+        now = now,
     )
+
+    // decisions/0056: o relatório da sessão é o registro entregue por onExitConfirmed -- o único
+    // jeito de ler, de fora do ViewModel, o que a sessão registrou.
+    private fun reportDeliveredOnExit(viewModel: SessionViewModel): PendingReport {
+        var report: PendingReport? = null
+        viewModel.onExitConfirmed(writeReport = { report = it })
+        return checkNotNull(report)
+    }
 
     @Test
     fun `estado inicial mostra a referencia antes da primeira tentativa -- EI-SES-04`() {
@@ -280,20 +292,20 @@ class SessionViewModelTest {
         assertFalse(viewModel.uiState.value.exitConfirmationRequested)
     }
 
+    // Pausa antes de sair, pra existir estado retomável em disco de verdade -- dentro da função de
+    // escrita, esse estado ainda precisa existir; depois da saída, não.
     @Test
-    fun `confirmar a saida escreve o relatorio antes de apagar o estado retomavel -- EI-PAU-04, decisions0023`() {
+    fun `confirmar a saida entrega o relatorio antes de apagar o estado retomavel -- EI-PAU-04, decisions0023`() {
         val stateFile = tempStateFile()
         val viewModel = newViewModel(stateFile = stateFile)
-        var writtenCsv: String? = null
-        var writtenPdfLines: List<String>? = null
+        viewModel.onPauseRequested()
+        var stateExistedWhenReportArrived: Boolean? = null
 
-        viewModel.onExitConfirmed(writeReport = { csv, pdfLines ->
-            writtenCsv = csv
-            writtenPdfLines = pdfLines
+        viewModel.onExitConfirmed(writeReport = {
+            stateExistedWhenReportArrived = loadSessionState(stateFile) != null
         })
 
-        assertTrue(writtenCsv != null, "o relatorio precisa ser escrito antes do estado ser apagado")
-        assertTrue(writtenPdfLines != null)
+        assertEquals(true, stateExistedWhenReportArrived, "o relatorio precisa chegar antes de o estado retomavel ser apagado")
         assertNull(loadSessionState(stateFile), "estado retomavel precisa estar apagado depois da saida confirmada")
     }
 
@@ -360,8 +372,11 @@ class SessionViewModelTest {
         assertEquals("Evento 2", viewModel.currentEventName())
     }
 
+    // decisions/0056: o registro entregue na saída carrega cada erro, acerto, pulo e pausa da
+    // sessão, como acontecimento próprio e na ordem em que aconteceram -- contar cada tipo é
+    // assunto de core/report (ReportTest.kt), não deste teste.
     @Test
-    fun `erros, pulos e pausas da tela de Resultado contam o registro inteiro, nunca um contador a parte -- EI-ERR-02, EI-PUL-05, EI-PAU-01`() {
+    fun `o registro entregue na saida carrega cada erro, pulo e pausa da sessao -- EI-ERR-02, EI-REG-01, EI-PAU-01`() {
         val viewModel = newViewModel()
         viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
 
@@ -374,13 +389,21 @@ class SessionViewModelTest {
         viewModel.onSkipRequested() // pula a última posição do Evento 1 -- evento termina com perda
         viewModel.onPauseRequested() // pausa manual
 
-        assertEquals(2, viewModel.errorCount())
-        assertEquals(1, viewModel.skipCount())
-        assertEquals(1, viewModel.pauseCount(), "pausa manual conta pra pauseCount")
+        val report = reportDeliveredOnExit(viewModel)
+        assertEquals(
+            listOf(
+                SessionEvent.AttemptRejected::class,
+                SessionEvent.AttemptRejected::class,
+                SessionEvent.AttemptAccepted::class,
+                SessionEvent.PositionSkipped::class,
+                SessionEvent.Paused::class,
+            ),
+            report.log.map { it::class },
+        )
     }
 
     @Test
-    fun `ociosidade tambem conta pra pauseCount, somada com pausa manual -- EI-PAU-01`() = runTest(dispatcher) {
+    fun `a ociosidade fica no registro entregue na saida, distinta da pausa manual -- EI-PAU-01`() = runTest(dispatcher) {
         val idleThresholdMillis = 5_000L
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis))
         viewModel.onScreenAcknowledged()
@@ -388,7 +411,12 @@ class SessionViewModelTest {
         dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
         dispatcher.scheduler.runCurrent()
 
-        assertEquals(1, viewModel.pauseCount(), "ociosidade tem o mesmo efeito de pausa -- Documento de Conceito, seção 12")
+        val report = reportDeliveredOnExit(viewModel)
+        assertEquals(
+            listOf(SessionEvent.WentIdle::class),
+            report.log.map { it::class },
+            "ociosidade fica no registro como acontecimento próprio, nunca como pausa manual",
+        )
     }
 
     @Test
@@ -406,6 +434,35 @@ class SessionViewModelTest {
         assertTrue(
             savedState!!.log.none { it is org.nexo.motor.core.session.SessionEvent.WentIdle },
             "o relogio de ociosidade precisa estar cancelado apos a pausa manual, senao regravaria por cima com WentIdle",
+        )
+    }
+
+    // decisions/0056 e EI-REG-01: o relatório entregue na saída é o registro da própria sessão --
+    // nome da instância jogada, configuração recebida no início, e cada acontecimento com o evento,
+    // a posição e o horário em que ocorreu, na ordem. Relógio fixo, com um horário diferente a cada
+    // leitura, pra provar que cada acontecimento leva o horário do próprio momento -- nunca um
+    // valor fixo, nem o horário de outro acontecimento.
+    @Test
+    fun `a saida entrega o registro da sessao com instancia, configuracao, evento, posicao e horario -- decisions0056, EI-REG-01`() {
+        val content = sampleContent()
+        val configuration = sampleConfiguration()
+        val horarios = ArrayDeque(listOf(1_111L, 2_222L))
+        val viewModel = newViewModel(content = content, configuration = configuration, now = { horarios.removeFirst() })
+        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
+        viewModel.onPieceRead("ZZ") // erro na posição 1 do Evento 1 -> AttemptRejected
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onPieceRead("AA") // acerta a posição 1 do Evento 1 -> AttemptAccepted
+
+        val report = reportDeliveredOnExit(viewModel)
+
+        assertEquals(content.name, report.instanceName)
+        assertEquals(configuration, report.configuration)
+        assertEquals(
+            listOf(
+                SessionEvent.AttemptRejected(eventName = "Evento 1", position = 1, timestamp = 1_111L),
+                SessionEvent.AttemptAccepted(eventName = "Evento 1", position = 1, timestamp = 2_222L),
+            ),
+            report.log,
         )
     }
 }

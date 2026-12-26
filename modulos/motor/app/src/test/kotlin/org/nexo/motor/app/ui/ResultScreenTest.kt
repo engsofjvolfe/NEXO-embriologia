@@ -23,6 +23,7 @@ class ResultScreenTest {
     private fun setContent(
         onExportFormatSelected: (ReportFormat) -> Unit = {},
         onShare: () -> Unit = {},
+        onExitWithoutExportingConfirmed: () -> Unit = {},
         onBackToNavigation: () -> Unit = {},
         availableFormats: List<ReportFormat> = ReportFormat.entries,
     ) {
@@ -33,6 +34,7 @@ class ResultScreenTest {
                 pauseCount = 2,
                 onExportFormatSelected = onExportFormatSelected,
                 onShare = onShare,
+                onExitWithoutExportingConfirmed = onExitWithoutExportingConfirmed,
                 onBackToNavigation = onBackToNavigation,
                 availableFormats = availableFormats,
             )
@@ -65,8 +67,7 @@ class ResultScreenTest {
         var selected: ReportFormat? = null
         setContent(onExportFormatSelected = { selected = it })
 
-        composeTestRule.onNodeWithTag(EXPORT_BUTTON_TAG).performClick()
-        composeTestRule.onNodeWithTag(CONFIRM_EXPORT_BUTTON_TAG).performClick()
+        composeTestRule.exportarNoFormatoPreMarcado()
 
         assertEquals(ReportFormat.CSV, selected)
     }
@@ -94,8 +95,7 @@ class ResultScreenTest {
             availableFormats = listOf(ReportFormat.PDF, ReportFormat.CSV),
         )
 
-        composeTestRule.onNodeWithTag(EXPORT_BUTTON_TAG).performClick()
-        composeTestRule.onNodeWithTag(CONFIRM_EXPORT_BUTTON_TAG).performClick()
+        composeTestRule.exportarNoFormatoPreMarcado()
 
         assertEquals(ReportFormat.PDF, selected)
     }
@@ -169,16 +169,22 @@ class ResultScreenTest {
     // Destaque visual ("exportar" em evidência, "sair sem exportar" discreto, decisions/0054
     // ponto 4) não é checado por teste de tela, mesmo limite já registrado em architecture.md
     // ("nunca aparência visual... isso já foi validado no protótipo navegável e na avaliação
-    // heurística") -- este teste prova só o comportamento: o botão secundário sai de verdade.
+    // heurística") -- este teste prova só o comportamento: o botão secundário sai de verdade, e
+    // quem chama fica sabendo da confirmação antes da volta à Navegação (decisions/0055, decisão
+    // 4b: é ali que a cópia escondida de um Resultado reaberto é apagada).
     @Test
-    fun `aviso de saida - Sair sem exportar aciona onBackToNavigation`() {
-        var called = false
-        setContent(onBackToNavigation = { called = true })
+    fun `aviso de saida - Sair sem exportar avisa a confirmacao e depois volta a navegacao`() {
+        val confirmouSairSemExportar = "confirmou sair sem exportar"
+        val voltouANavegacao = "voltou à navegação"
+        val chamadas = mutableListOf<String>()
+        setContent(
+            onExitWithoutExportingConfirmed = { chamadas += confirmouSairSemExportar },
+            onBackToNavigation = { chamadas += voltouANavegacao },
+        )
 
-        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).performClick()
-        composeTestRule.onNodeWithTag(EXIT_WITHOUT_EXPORTING_BUTTON_TAG).performClick()
+        composeTestRule.sairSemExportar()
 
-        assertTrue(called)
+        assertEquals(listOf(confirmouSairSemExportar, voltouANavegacao), chamadas)
     }
 
     // decisions/0054, ponto 4: "avisa, nunca trava" -- fechar o aviso sem escolher nenhuma das
@@ -187,9 +193,11 @@ class ResultScreenTest {
     @Test
     fun `fechar o aviso de saida sem escolher nenhuma opcao nao sai nem exporta`() {
         var exported = false
+        var exitWithoutExportingConfirmed = false
         var exitedToNavigation = false
         setContent(
             onExportFormatSelected = { exported = true },
+            onExitWithoutExportingConfirmed = { exitWithoutExportingConfirmed = true },
             onBackToNavigation = { exitedToNavigation = true },
         )
 
@@ -204,6 +212,7 @@ class ResultScreenTest {
         composeTestRule.waitForIdle()
 
         assertTrue(!exported)
+        assertTrue(!exitWithoutExportingConfirmed)
         assertTrue(!exitedToNavigation)
         composeTestRule.onNodeWithText(EXIT_WITHOUT_EXPORTING_WARNING_TEXT)
             .assertDoesNotExist()
@@ -226,16 +235,22 @@ class ResultScreenTest {
         composeTestRule.onNodeWithText(ReportFormat.PDF.label).assertIsDisplayed()
     }
 
+    // Já tendo exportado, "Voltar à navegação" age direto (decisions/0054, ponto 4) -- sem aviso,
+    // não existe confirmação de sair sem exportar pra entregar a quem chama.
     @Test
-    fun `depois de exportar, Voltar a navegacao age direto sem aviso`() {
+    fun `depois de exportar, Voltar a navegacao age direto sem aviso nem confirmacao de sair sem exportar`() {
+        var exitWithoutExportingConfirmed = false
         var called = false
-        setContent(onBackToNavigation = { called = true })
+        setContent(
+            onExitWithoutExportingConfirmed = { exitWithoutExportingConfirmed = true },
+            onBackToNavigation = { called = true },
+        )
 
-        composeTestRule.onNodeWithTag(EXPORT_BUTTON_TAG).performClick()
-        composeTestRule.onNodeWithTag(CONFIRM_EXPORT_BUTTON_TAG).performClick()
+        composeTestRule.exportarNoFormatoPreMarcado()
         composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).performClick()
 
         assertTrue(called)
+        assertTrue(!exitWithoutExportingConfirmed)
     }
 
     @Test

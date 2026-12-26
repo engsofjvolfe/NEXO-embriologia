@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.23.0 |
-| Data | 20-12-2026 |
+| Versão | 0.24.0 |
+| Data | 22-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -688,6 +688,30 @@ e o limite junto com ela — pro trecho que não envolve PDF.
   [2026-08-17](<#2026-08-17-caminho-antigo-de-reportfilewriter-nao-testavel-com-robolectric>)
   e pendência em `tasks.md`.
 
+### <a id="2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada"></a>2026-12-22 — Peça lida com a referência à mostra é ignorada, e nada leva a sessão adiante dali
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* toda sessão começa mostrando a referência — o fotograma anterior ou o marco
+zero. A decisão do gatilho de toque diz que a referência avança quando uma peça é lida; o código,
+porém, descarta qualquer peça lida enquanto a referência está na tela, e a tela de referência não
+reage a toque. Numa sessão real, a partida fica parada na referência: só sair e pausar funcionam.
+
+*Detalhe técnico:*
+- [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+  decisão 6: `Reference` e `AwaitingAttempt` "avançam quando uma peça física é lida".
+- `SessionViewModel.onPieceRead` (`app/ui/SessionViewModel.kt`) começa com
+  `if (_uiState.value.screen !is SessionScreen.AwaitingAttempt) return` — a leitura feita com
+  `Reference` na tela é descartada.
+- `ReferenceContent` (`app/ui/SessionGameScreen.kt`) só desenha a imagem, sem toque nenhum; a
+  única passagem de `Reference` pra `AwaitingAttempt` no `SessionViewModel` é
+  `onScreenAcknowledged`, que a tela nunca chama nesse estado.
+- `SessionViewModelTest.kt` passa de `Reference` pra `AwaitingAttempt` chamando
+  `onScreenAcknowledged()` direto — caminho que a tela real não oferece; nenhum teste de
+  `MotorAppTest.kt` lê peça numa sessão real.
+- Não é código desta tarefa — os três pontos já existiam assim antes dela. Sem correção aqui:
+  pendência em [tasks.md](<tasks.md#em-aberto>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -722,5 +746,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.21.0 | 18-12-2026 | Achado novo: comentário de `MainActivity.kt` ainda chamava `MotorApp()` de navegador de demonstração (corrigido). | Achado durante a leitura de código pra resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.22.0 | 18-12-2026 | Achado novo: `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear (corrigido). | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.23.0 | 20-12-2026 | Achado novo: confirmar a saída dentro de `MotorApp()` real deixa de exigir aparelho pro caminho sem PDF, como efeito da escrita automática de relatório deixar de existir. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
+| 0.24.0 | 22-12-2026 | Achado novo: peça lida com a referência à mostra é ignorada, e nada leva a sessão adiante dali (sem correção, pendência nova). | Leitura de código ao escrever o teste de sessão real de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

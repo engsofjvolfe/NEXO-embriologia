@@ -44,7 +44,9 @@ const val EXIT_WITHOUT_EXPORTING_WARNING_TEXT =
  * "Exportar" e "Compartilhar" chamam código já escrito e testado em core/report e app/report --
  * este Composable só encaminha o toque, nunca decide o conteúdo do relatório nem escreve nada
  * sozinho. Mecanismo completo (janela de formato vinda de dado, aviso de saída sem exportar):
- * decisions/0054.
+ * decisions/0054. Confirmar "Sair sem exportar" no aviso chama `onExitWithoutExportingConfirmed`
+ * antes de `onBackToNavigation` -- quem chama decide o que essa confirmação apaga (decisions/0055,
+ * decisão 4b).
  */
 @Composable
 fun ResultScreen(
@@ -53,6 +55,7 @@ fun ResultScreen(
     pauseCount: Int,
     onExportFormatSelected: (ReportFormat) -> Unit,
     onShare: () -> Unit,
+    onExitWithoutExportingConfirmed: () -> Unit,
     onBackToNavigation: () -> Unit,
     availableFormats: List<ReportFormat> = ReportFormat.entries,
     modifier: Modifier = Modifier,
@@ -137,6 +140,7 @@ fun ResultScreen(
             },
             onExitWithoutExportingConfirmed = {
                 exitWithoutExportingWarningVisible = false
+                onExitWithoutExportingConfirmed()
                 onBackToNavigation()
             },
             onDismissRequest = { exitWithoutExportingWarningVisible = false },

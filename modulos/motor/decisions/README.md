@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.30.0 |
-| Data | 20-12-2026 |
+| Versão | 0.31.0 |
+| Data | 22-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -94,6 +94,8 @@
 | [0052](0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md) | Como MotorApp() liga o rádio (NFC/Bluetooth) ao SessionViewModel real |
 | [0053](0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md) | Mecanismo de pedido de permissão de Bluetooth em tempo de execução |
 | [0054](0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md) | Relatório exportado só sob pedido explícito da pessoa, nunca sozinho |
+| [0055](0055-copia-automatica-escondida-do-relatorio-mais-recente.md) | Cópia automática e escondida do relatório mais recente, sem tela de histórico |
+| [0056](0056-copia-escondida-guarda-o-registro-da-sessao.md) | A cópia escondida do relatório guarda o registro da sessão, não o texto pronto |
 
 ## Controle de versão
 
@@ -138,5 +140,6 @@ pelo ADR-NNNN). -->
 | 0.28.0 | 16-12-2026 | ADRs 0045, 0046, 0047 e 0048 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. | Checagem mecânica ao abrir este arquivo |
 | 0.29.0 | 17-12-2026 | ADRs 0049 e 0050 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0051 acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.30.0 | 20-12-2026 | ADRs 0052 e 0053 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0054 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0054 |
+| 0.31.0 | 22-12-2026 | ADR 0055 acrescentada ao índice, retroativamente — já existia como arquivo desde a tarefa que a criou, mas nunca tinha entrado nesta lista. ADR 0056 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0056 |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

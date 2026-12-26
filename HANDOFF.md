@@ -200,6 +200,15 @@
   fechada: cópia automática e escondida do relatório mais recente,
   sem tela de histórico — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Cópia automática e escondida do relatório mais recente implementada e
+  testada — reaberta na tela de Resultado ao abrir o aplicativo, com o
+  registro da sessão guardado no lugar do texto pronto — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Achado: a peça lida enquanto a imagem de referência do começo da
+  sessão está na tela é ignorada, e uma sessão real fica parada ali;
+  pendência nova, junto com outras três abertas na mesma implementação
+  — ver
+  [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

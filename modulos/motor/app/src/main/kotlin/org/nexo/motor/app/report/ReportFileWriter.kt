@@ -26,7 +26,10 @@ fun writeReportFile(
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
-        context.contentResolver.openOutputStream(uri)?.use(write)
+        // onWritten só depois de o conteúdo ser escrito de verdade -- nunca quando openOutputStream
+        // devolve nulo (provedor que não abre o arquivo de destino).
+        val outputStream = context.contentResolver.openOutputStream(uri) ?: return
+        outputStream.use(write)
         onWritten(uri)
     } else {
         @Suppress("DEPRECATION")

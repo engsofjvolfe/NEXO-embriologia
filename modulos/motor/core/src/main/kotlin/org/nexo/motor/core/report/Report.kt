@@ -1,5 +1,6 @@
 package org.nexo.motor.core.report
 
+import kotlinx.serialization.Serializable
 import org.nexo.motor.core.session.SessionEvent
 
 // decisions/0054, ponto 2: formatos disponíveis pra exportação, vindos de dado (esta lista),
@@ -13,6 +14,9 @@ enum class ReportFormat(val label: String, val extension: String, val mimeType: 
     PDF("PDF", "pdf", "application/pdf"),
 }
 
+// @Serializable nas duas: gravadas dentro da cópia escondida do relatório (PendingReport,
+// decisions/0056).
+@Serializable
 data class EventConfiguration(
     val eventName: String,
     val skipEnabled: Boolean,
@@ -20,12 +24,26 @@ data class EventConfiguration(
     val studyThreshold: Int?,
 )
 
+@Serializable
 data class SessionConfiguration(
     val eventNames: List<String>,
     val startingPosition: Int,
     val idleThresholdMillis: Long,
     val events: List<EventConfiguration>,
 )
+
+// Os três números da tela de Resultado (DA-RET-14; design/wireframe.md: "contados a partir do
+// registro da sessão") -- nunca guardados à parte do registro (EI-ERR-02). A mesma regra serve às
+// duas telas de Resultado: a de uma sessão que acabou de terminar e a reaberta na abertura do
+// aplicativo (decisions/0056).
+fun reportErrorCount(log: List<SessionEvent>): Int = log.count { it is SessionEvent.AttemptRejected }
+
+fun reportSkipCount(log: List<SessionEvent>): Int = log.count { it is SessionEvent.PositionSkipped }
+
+// EI-PAU-01: ociosidade e pausa manual "têm o mesmo efeito" pra quem joga -- uma contagem só, as
+// duas juntas, nunca duas contagens separadas que a tela teria que somar por conta própria.
+fun reportPauseCount(log: List<SessionEvent>): Int =
+    log.count { it is SessionEvent.Paused || it is SessionEvent.WentIdle }
 
 fun sessionEventTypeName(event: SessionEvent): String = when (event) {
     is SessionEvent.AttemptAccepted -> "tentativa aceita"

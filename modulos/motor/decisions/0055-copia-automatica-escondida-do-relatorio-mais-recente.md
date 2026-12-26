@@ -109,3 +109,10 @@ testado em `decisions/0046`, só aplicado a um dado diferente.
 Escrever o código em si (`core/report.PendingReport` e as três funções, a checagem nova em
 `MotorApp()`, a ligação com `ResultScreen`) segue como pendência própria em `tasks.md` —
 esta ADR decide o mecanismo, não implementa.
+
+**Nota de acompanhamento (22-12-2026):**
+
+*Resumo simples:* decisão 1 e o momento da gravação da decisão 2 — ver
+[decisions/0056](<0056-copia-escondida-guarda-o-registro-da-sessao.md>).
+
+*Detalhe técnico:* não repetido aqui.

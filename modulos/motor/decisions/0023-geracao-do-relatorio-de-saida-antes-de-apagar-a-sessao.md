@@ -121,3 +121,10 @@ continua preso à mesma pendência já registrada.
 [decisions/0054](<0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
 
 *Detalhe técnico:* não repetido aqui.
+
+**Nota de acompanhamento (22-12-2026):**
+
+*Resumo simples:* forma do parâmetro da decisão 1 — ver
+[decisions/0056](<0056-copia-escondida-guarda-o-registro-da-sessao.md>).
+
+*Detalhe técnico:* não repetido aqui.

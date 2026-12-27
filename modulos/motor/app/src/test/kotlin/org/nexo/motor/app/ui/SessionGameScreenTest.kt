@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -79,9 +78,7 @@ class SessionGameScreenTest {
             },
         )
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithTag(REFERENCE_IMAGE_TAG).fetchSemanticsNodes().isNotEmpty()
-        }
+        composeTestRule.waitForReferenceImage()
 
         assertEquals("temas/evento/01.png", requestedPath)
         composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).assertIsDisplayed()

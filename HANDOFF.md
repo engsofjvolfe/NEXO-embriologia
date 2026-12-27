@@ -209,6 +209,17 @@
   pendência nova, junto com outras três abertas na mesma implementação
   — ver
   [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
+- Peça lida com a imagem de referência na tela — no começo da sessão
+  ou de cada evento encadeado — contando como tentativa, como qualquer
+  outra, confirmado também num aparelho de verdade — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Achado: sem a permissão de Bluetooth, a leitura por NFC também não
+  chega na sessão; pendência nova — ver
+  [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
+- Achado, no teste num aparelho de verdade (Android 16): o topo das
+  telas fica por baixo da barra do relógio, e parte dos textos sai
+  escura sobre fundo escuro; pendências novas — ver
+  [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

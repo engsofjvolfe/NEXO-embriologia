@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.70.0 |
-| Data | 22-12-2026 |
+| Versão | 0.71.0 |
+| Data | 27-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -1018,6 +1018,27 @@ em disco (`saveSessionState`, mesmo arquivo que `onExitConfirmed` usa
 alternativas consideradas e motivo completo da escolha:
 [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>).
 
+A peça lida (`onPieceRead`) vira tentativa com qualquer uma das duas
+situações da tela de jogo que esperam uma peça à mostra —
+`SessionScreen.Reference` e `SessionScreen.AwaitingAttempt`
+([decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+decisão 6) —, pelo mesmo caminho nas duas: compara o identificador
+lido com o da posição esperada (`recordAttempt`, EI-VAL-02), recomeça
+o relógio de ociosidade descrito acima e troca a tela pelo resultado
+da tentativa (`AttemptAccepted`, `AttemptRejected`, `HintShown` ou
+`StudySuggestionShown`, variantes de
+[decisions/0022](<../decisions/0022-conteudo-do-estado-exposto-pelo-viewmodel.md>)).
+A primeira peça lida com a referência à mostra é, portanto, a primeira
+tentativa daquela posição — nunca só um gesto que dispensa a
+referência; motivo, a partir dos documentos aprovados, em
+[analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>).
+Nenhuma das duas situações avança por toque (mesma decisão 6):
+`onScreenAcknowledged`, o gatilho de toque livre das situações sem
+decisão real (mesma ADR, decisões 1 e 2), não se aplica a nenhuma
+delas. O que acontece com uma peça lida enquanto outra situação da
+tela de jogo está à mostra segue sem decisão — pendência própria em
+[`tasks.md`](tasks.md).
+
 O construtor de `SessionViewModel` recebe o primeiro retrato da
 sessão, a `ContentInstance` já importada (parâmetro `instance`), a
 `SessionConfiguration` (mesmo tipo já citado acima, `core/report`), o
@@ -1124,7 +1145,7 @@ mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada e
 (`navigationSelectionFor`, `NavigationSelection`, decisions/0048)
 e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
-Uma limitação explícita segue, não escondida atrás de dado de exemplo silencioso — duas outras
+Duas limitações explícitas seguem, não escondidas atrás de dado de exemplo silencioso — duas outras
 (`SessionViewModel` nunca instanciado dentro de `MotorApp()`; `AppScreen.Consent` com texto fixo)
 já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
 
@@ -1137,6 +1158,13 @@ já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
   (`instance`/`configuration`, parâmetros obrigatórios do construtor, decisions/0026). Achado
   completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
+  registrado como pendência em [`tasks.md`](tasks.md).
+- **Sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão.**
+  `onGameSessionActivated` grava os ouvintes de `MainActivity` — inclusive o de peça lida, o único
+  que o NFC usa — na mesma chamada que vincula o `BleAccessoryService`, e só é chamado com a
+  permissão concedida; o "caminho por NFC continua intacto", descrito mais abaixo, vale pro
+  desenho, ainda não pro código. Achado completo em
+  [findings.md](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>);
   registrado como pendência em [`tasks.md`](tasks.md).
 
 `AppScreen.Consent` passa a carregar a `ContentInstance` escolhida, nos dois pontos que levam a essa
@@ -1430,5 +1458,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.68.0 | 20-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o ponteiro pro mecanismo real de exportar/compartilhar, substituindo a pendência registrada na linha anterior; API pública do pacote `report` (`core/report/Report.kt`) ganha `ReportFormat`, que faltava na listagem. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.69.0 | 21-12-2026 | Pacote `report` ganha `PendingReport` (core) e `PendingReportFile` (app) — cópia automática e escondida do relatório mais recente, na área privada do aplicativo. Seção "Ponto de entrada real (MotorApp)" estendida: abertura do app passa a checar também um relatório pendente, depois da checagem de sessão pausada, abrindo direto em `AppScreen.Result` quando existir; tabela de encadeamento ganha as duas chamadas a `deletePendingReport`. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.70.0 | 22-12-2026 | Pacote `report`: `PendingReport` guarda o registro da sessão (instância, configuração, acontecimentos) em vez do texto pronto, gravado e lido pelo mesmo código da sessão pausada; `SessionConfiguration`/`EventConfiguration` ganham `@Serializable`; acrescentadas três funções de contagem pra tela de Resultado; `ReportFileWriter.kt` descrito avisando arquivo escrito só depois de escrever; a introdução da API do lado `core` ganha `SessionConfigurationBuilder.kt` como quem monta a configuração da sessão; parágrafo da cópia escondida reduzido a ponteiro pra "Ponto de entrada real (MotorApp)". "Ligação com o núcleo do motor": `onExitConfirmed` entrega o registro em vez do texto pronto, e `SessionViewModel` deixa de contar e de montar texto de relatório. "Ponto de entrada real (MotorApp)": o resumo da seção ganha a reabertura do Resultado guardado; `AppScreen.Result` ganha o registro, gravado como cópia escondida antes de o estado retomável ser apagado, e fica sem ele quando não existe `SessionViewModel` reconstruído; a tabela de encadeamento ganha a linha de exportar/compartilhar e muda quando a cópia é apagada; a limitação de retomar sessão pausada deixa de dizer que a `SessionConfiguration` nunca é gravada. | Resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
+| 0.71.0 | 27-12-2026 | Seção "Ligação com o núcleo do motor" ganha o tratamento da peça lida com a referência à mostra — vira tentativa pelo mesmo caminho de "aguardando tentativa", recomeça o relógio de ociosidade, nenhuma das duas situações avança por toque —, com ponteiro pra pendência da peça lida com outra situação da tela de jogo à mostra. Seção "Ponto de entrada real (MotorApp)" ganha a segunda limitação explícita: sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

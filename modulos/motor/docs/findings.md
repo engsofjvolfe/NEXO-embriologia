@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.24.0 |
-| Data | 22-12-2026 |
+| Versão | 0.25.0 |
+| Data | 27-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -712,6 +712,176 @@ reage a toque. Numa sessão real, a partida fica parada na referência: só sair
 - Não é código desta tarefa — os três pontos já existiam assim antes dela. Sem correção aqui:
   pendência em [tasks.md](<tasks.md#em-aberto>).
 
+### <a id="2026-12-27-prototipo-navegavel-tambem-para-na-referencia"></a>2026-12-27 — O protótipo navegável também para na referência: nenhuma peça pode ser simulada ali
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* o protótipo clicável das telas do motor tem a mesma falha que o aplicativo: a
+tela de referência diz que está aguardando a próxima peça, mas o painel que simula a leitura da
+peça não oferece botão nenhum nesse momento, e a tela não reage a toque. Toda sessão nova do
+protótipo fica parada ali — só sair e pausar funcionam. Ao continuar pro próximo evento de uma
+cadeia, o protótipo vai direto pra espera, sem referência nenhuma — o aplicativo mostra a última
+peça preenchida do evento anterior.
+
+*Detalhe técnico:*
+- [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+  decisão 6: `Reference` e `AwaitingAttempt` "avançam quando uma peça física é lida".
+- [`design/prototipo-navegavel.js`](<../design/prototipo-navegavel.js>), função
+  `renderizarSessionScreen`: o estado `Reference` desenha a imagem e o texto "Aguardando a próxima
+  peça…", sem a camada de toque livre e sem botão.
+- Mesmo arquivo, função `simuladorDeSessao`: os botões "Simular peça certa" e "Simular peça
+  errada" só existem com `AwaitingAttempt`; com `Reference`, o painel cai no texto genérico "Fim do
+  evento — use o botão da própria tela.", sem botão nenhum.
+- Toda sessão nova do protótipo começa em `Reference` (`confirmarConsentimento`, e "Iniciar
+  sessão" com escolha de consentimento lembrada). Chegam direto em `AwaitingAttempt` "Retomar", na
+  tela de sessão pausada, e "Continuar", no fim de um evento com próximo evento na cadeia
+  (`continuarProximoEvento`).
+- No caso de "Continuar", `AwaitingAttempt` desenha "— sem imagem, só espera —": o evento seguinte
+  começa sem referência. `EI-ENC-02` (Especificação, seção 6.11) diz que, ao continuar, "a
+  referência nesse momento segue EI-SES-04, caso 3" — a última peça preenchida do evento anterior,
+  como o aplicativo faz. O comentário do protótipo cita a mesma regra ("sem nenhuma imagem de
+  transição") pra ir direto, escolha registrada em
+  [analysis.md, 31-08-2026](<analysis.md#2026-08-31-verificacao-do-prototipo-navegavel-apos-revisao-de-pr>).
+- O protótipo cobre os oito estados da tela de jogo com o gatilho de toque de decisions/0032
+  ([decisions/0036](<../decisions/0036-ferramenta-e-fidelidade-do-prototipo-navegavel.md>),
+  Decisão, ponto 3); o mesmo ponto parado, no aplicativo, está no achado de
+  [22-12-2026](<#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>).
+- [design/avaliacao-heuristica.md](<../design/avaliacao-heuristica.md>) avalia "Aguardando
+  tentativa" e as situações seguintes, nunca a passagem da referência pra primeira tentativa.
+- Sem correção nesta tarefa — pendência em [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao"></a>2026-12-27 — Sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* recusar a permissão de Bluetooth deveria desligar só o caminho do acessório
+externo — a peça encostada direto no celular (NFC) continuaria funcionando. No código, as duas
+ligações saem juntas, da mesma chamada, que só acontece com a permissão concedida: sem ela
+(recusada, ou com o pedido ainda sem resposta), nenhuma peça lida por NFC chega na sessão.
+
+*Detalhe técnico:*
+- [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>), Decisão,
+  ponto 3: recusada a permissão, "o caminho por Bluetooth simplesmente não ativa, o caminho por NFC
+  continua intacto" — mesma afirmação em
+  [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>).
+- [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), Decisão,
+  ponto 4: a função de ativação (`onGameSessionActivated`) grava os três ouvintes em `MainActivity`
+  — inclusive `pieceReadListener`, o único que a leitura NFC (`onTagDiscovered`) usa — e vincula o
+  `BleAccessoryService`.
+- `MotorApp.kt`, `DisposableEffect(activeSession)`: só chama `onGameSessionActivated` com
+  `hasBluetoothPermissions` verdadeiro, ou no retorno concedido do pedido
+  (`bluetoothPermissionLauncher`); recusado, não chama nada.
+- `MainActivity.kt`: `pieceReadListener` só recebe valor dentro de `onGameSessionActivated`;
+  `onTagDiscovered` chama `pieceReadListener?.onPieceRead(...)` — com ele nulo, a etiqueta lida é
+  descartada sem aviso. O mesmo vale pra `radioStateListener`, que leva o aviso de NFC desligado
+  ([decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>)).
+- A mesma independência entre os dois caminhos está em
+  [decisions/0017](<../decisions/0017-quem-decide-a-tecnologia-de-leitura.md>), Decisão (qual
+  caminho funciona depende só do rádio ligado e da permissão concedida);
+  [decisions/0018](<../decisions/0018-estrategia-de-permissao-de-bluetooth-e-nfc.md>), Contexto (a
+  permissão de NFC não passa por pedido nenhum);
+  [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), Decisão,
+  ponto 1 (o NFC continua ligado com a `Activity` em primeiro plano, sem depender de permissão de
+  risco); e no texto mostrado depois de uma recusa
+  ([decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>), Decisão,
+  ponto 4: "Recusando, continua dando pra jogar normalmente, lendo a peça direto pelo celular.",
+  conferido em `SessionGameScreenTest.kt`).
+- Mesmo mecanismo, antes de ligado à sessão: achado de
+  [16-12-2026](<#2026-12-16-leitura-de-peca-ainda-nao-chega-no-sessionviewmodel-real>).
+- Três testes de `MotorAppTest.kt` conferem que, sem a permissão, `onGameSessionActivated` não é
+  chamado (`decisions0053 - sem permissao e sem recusa anterior, nao ativa a sessao nem mostra
+  aviso`, `decisions0053 - sem permissao e com recusa anterior, MotorApp mostra o aviso na tela de
+  jogo`, `decisions0053 - resultado do pedido recusado nao ativa a sessao`) — como essa chamada é a
+  mesma que liga o NFC, separar as duas ligações mexe nesses três testes.
+- Não é código desta tarefa — `MotorApp.kt` e `MainActivity.kt` já eram assim desde
+  decisions/0052 e decisions/0053. Sem correção aqui: separar a ligação do NFC da do Bluetooth
+  envolve escolha real entre alternativas (por exemplo, duas chamadas separadas em `MotorApp()`, ou
+  `MainActivity` checando a permissão só antes de vincular o `Service`) — pendência em
+  [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
+
+### <a id="2026-12-27-no-android-16-o-topo-das-telas-fica-por-baixo-da-barra-de-status"></a>2026-12-27 — Num aparelho com Android 16, o topo das telas fica por baixo da barra de status
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* num celular de verdade (Samsung Galaxy S21 FE, Android 16), o aplicativo ocupa
+a tela inteira, inclusive a faixa de cima onde ficam o relógio e a bateria — e nenhuma tela do
+motor reserva espaço pra essa faixa. O que fica no topo de cada tela aparece por baixo do relógio:
+difícil de ler e, no caso de "Sair", difícil de tocar.
+
+*Detalhe técnico:*
+- Visto por captura de tela tirada do próprio aparelho (`adb exec-out screencap`), em quatro
+  telas: Navegação (campo "Buscar", botão "Importar conteúdo"), Importar conteúdo ("Voltar"), tela
+  de jogo ("Sair", botão de pausar) e Resultado (os três números — "Erros", "Pulos", "Pausas" —
+  ficam inteiros dentro da faixa da barra de status). Tocar em "Sair" exigiu mais de uma
+  tentativa.
+- A confirmação visual anterior da tela inteira
+  ([analysis.md, 04-09-2026](<analysis.md#2026-09-04-confirmacao-visual-real-da-ausencia-da-barra-nativa>))
+  usou um emulador com Android 14 (`system-images;android-34`), onde isso não apareceu; o módulo
+  tem `targetSdk` 36
+  ([decisions/0012](<../decisions/0012-versoes-de-plataforma-e-build-do-modulo-app.md>)). A ligação
+  entre a versão do Android e esse comportamento fica a confirmar na documentação oficial, ao
+  desenhar a correção.
+- A ferramenta de teste das telas, sem aparelho
+  ([decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>), Robolectric), não
+  cobre o desenho de borda a borda da tela — a mesma ADR, ponto 4, registra que nenhuma tela do
+  motor exigia isso. A moldura da janela vem do tema XML, separado do tema do Compose
+  ([pitfalls.md, 01-09-2026](<pitfalls.md#2026-09-01-sem-tema-xml-noactionbar-a-barra-nativa-cobre-o-compose>);
+  `themes.xml` em
+  [architecture.md, Esqueleto mínimo e versões de build](<architecture.md#esqueleto-mínimo-e-versões-de-build>)).
+- Sem correção nesta tarefa — pendência em [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-27-textos-e-icone-de-pausa-escuros-sobre-o-fundo-escuro"></a>2026-12-27 — Textos e ícone de pausar escuros sobre o fundo escuro, no tema escuro
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* no mesmo celular, com o tema escuro do aparelho, parte dos textos e o ícone de
+pausar aparecem pretos sobre o fundo quase preto — quase invisíveis. Os botões com cor própria
+aparecem normalmente.
+
+*Detalhe técnico:*
+- Visto por captura de tela, no mesmo teste: "Pacote aceito" (Importar conteúdo), a mensagem de
+  não correspondência da tela de jogo ("Essa peça não é a próxima da sequência."), os três números
+  do Resultado e o ícone de pausar. Já "Importar conteúdo", "Selecionar arquivo (.zip)", "Voltar à
+  navegação", "Exportar", "Compartilhar", "Sair" e "Pular peça" aparecem legíveis.
+- Contraste bem abaixo do nível comum já exigido em
+  [decisions/0035](<../decisions/0035-sistema-visual-cor-tipografia-forma-contraste.md>), ponto 6
+  (4,5 para 1 em texto normal; 3 para 1 em componente gráfico, caso do ícone de pausar). O tema
+  segue o do sistema (mesma ADR, ponto 3) — no aparelho do teste, o escuro.
+- Causa provável, a confirmar ao desenhar a correção: texto e ícone soltos, fora de um componente
+  que defina a cor de conteúdo pro tema (como `Surface`), ficam com a cor padrão do Compose
+  (preto) em vez da cor do tema escuro — caso de `SessionGameScreen.kt`, que desenha a mensagem e
+  o ícone direto dentro de `Box`.
+- Cor não é conferida por teste automático:
+  [decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>), ponto 5, deixa a
+  fidelidade visual pro protótipo e pra avaliação heurística (mesma régua em
+  [architecture.md, Interface](<architecture.md#interface>)). O ícone de pausar vem de
+  [decisions/0041](<../decisions/0041-fonte-de-icone-do-botao-de-pausar.md>).
+- Sem correção nesta tarefa — pendência em [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-27-com-a-referencia-a-mostra-o-aviso-de-nfc-desligado-nao-aparece"></a>2026-12-27 — Com a referência à mostra e o NFC desligado, nenhum aviso aparece
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* no mesmo celular, com o NFC desligado e a referência na tela, a tela não avisou
+nada, e a peça encostada não teve efeito até o NFC ser ligado à mão. O aviso de rádio desligado só
+existe na tela "aguardando tentativa" — e a referência também espera uma peça.
+
+*Detalhe técnico:*
+- O aviso ("NFC desligado") é o campo `disabledRadio`, que só existe em
+  `SessionScreen.AwaitingAttempt`
+  ([decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>)); a
+  posição dele está em
+  [design/wireframe.md, Tela de jogo — posição dos elementos comuns](<../design/wireframe.md#tela-de-jogo--posição-dos-elementos-comuns>).
+  Com a referência na tela, ele não tem onde aparecer.
+- Com o NFC ligado, a peça encostada chegou na sessão e virou a negativa — a leitura em si
+  funcionou. O estado do rádio chega na sessão pelo `radioStateListener`, gravado na ativação da
+  sessão (achado sobre
+  [o NFC sem a permissão de Bluetooth](<#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>));
+  este teste não chegou a mostrar "aguardando tentativa" com o NFC desligado, então não separa a
+  falta do campo na referência de uma eventual falta do próprio aviso de rádio.
+- Sem correção nesta tarefa — parte da pendência sobre o botão "Pular peça" e o aviso de conexão
+  na tela de referência, em [tasks.md](<tasks.md#em-aberto>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -747,5 +917,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.22.0 | 18-12-2026 | Achado novo: `startScanAndConnect()` não checava a permissão de Bluetooth antes de escanear (corrigido). | Resolução de [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>) |
 | 0.23.0 | 20-12-2026 | Achado novo: confirmar a saída dentro de `MotorApp()` real deixa de exigir aparelho pro caminho sem PDF, como efeito da escrita automática de relatório deixar de existir. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.24.0 | 22-12-2026 | Achado novo: peça lida com a referência à mostra é ignorada, e nada leva a sessão adiante dali (sem correção, pendência nova). | Leitura de código ao escrever o teste de sessão real de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
+| 0.25.0 | 27-12-2026 | Cinco achados novos, sem correção: o protótipo navegável também para na referência, sem nenhuma peça a simular ali, e pula a referência ao continuar pro próximo evento; sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão; num aparelho com Android 16, o topo das telas fica por baixo da barra de status; textos e ícone de pausar escuros sobre o fundo escuro, no tema escuro; com a referência à mostra e o NFC desligado, nenhum aviso aparece. Os quatro primeiros com pendência nova; o quinto, parte da pendência do aviso na tela de referência. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

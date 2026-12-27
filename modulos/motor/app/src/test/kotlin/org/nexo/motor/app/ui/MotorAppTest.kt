@@ -17,10 +17,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.nexo.motor.app.connectivity.PieceReadListener
 import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.app.report.DestinationNotOpenedProvider
 import org.nexo.motor.app.report.pendingReportFile
 import org.nexo.motor.app.report.registrarSaidaDoPrimeiroArquivoExportado
+import org.nexo.motor.core.content.eventNamed
+import org.nexo.motor.core.content.listStoredContentInstances
 import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.report.EventConfiguration
 import org.nexo.motor.core.report.PendingReport
@@ -444,9 +447,9 @@ class MotorAppTest {
     }
 
     // decisions/0056: o registro de uma sessão real -- não uma cópia preparada no teste -- chega
-    // ao número de pausas do Resultado e à cópia escondida. A pausa é o acontecimento que a tela
-    // de jogo já deixa registrar a partir da referência (ler peça com a referência à mostra é
-    // pendência própria, em tasks.md); retomar continua a mesma sessão, ainda em memória.
+    // ao número de pausas do Resultado e à cópia escondida. A pausa, feita com a referência à
+    // mostra, não depende de ouvinte de peça nenhum; retomar continua a mesma sessão, ainda em
+    // memória.
     @Test
     fun `decisions0056 - a pausa de uma sessao real chega ao numero de pausas do Resultado e a copia escondida`() {
         composeTestRule.setContent { MotorApp() }
@@ -459,6 +462,45 @@ class MotorAppTest {
         val copia = assertNotNull(loadPendingReport(arquivoDaCopiaEscondida()))
         assertEquals(listOf(SessionEvent.Paused::class), copia.log.map { it::class })
     }
+
+    // decisions/0032, decisão 6 (achado de findings.md, 2026-12-22): numa sessão real, a peça
+    // lida com a referência à mostra -- entregue pelo mesmo ouvinte que MotorApp() repassa à
+    // MainActivity (decisions/0052) -- é tentativa: a referência sai da tela, e o erro chega ao
+    // Resultado e à cópia escondida. A peça lida é a da posição seguinte à esperada, do próprio
+    // evento. Permissão de Bluetooth concedida porque, hoje, MotorApp() só entrega os ouvintes --
+    // inclusive o de peça lida, que o NFC usa -- com ela (findings.md, 2026-12-27; pendência em
+    // tasks.md).
+    @Test
+    fun `decisions0032 - peca lida com a referencia a mostra numa sessao real conta como tentativa`() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
+        var ouvinteDePeca: PieceReadListener? = null
+        composeTestRule.setContent {
+            MotorApp(onGameSessionActivated = { peca, _, _ -> ouvinteDePeca = peca })
+        }
+        abrirConfiguracaoEIniciarSessao()
+        composeTestRule.waitForReferenceImage()
+        // EI-SES-02: sem escolher "Começar em", a sessão começa na posição 1.
+        val posicaoEsperada = 1
+
+        composeTestRule.runOnIdle {
+            checkNotNull(ouvinteDePeca).onPieceRead(etiquetaDoPrimeiroEvento(posicao = posicaoEsperada + 1))
+        }
+
+        composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).assertDoesNotExist()
+        confirmarSaidaDaSessao()
+        composeTestRule.onNodeWithText("Erros: 1").assertIsDisplayed()
+        val copia = assertNotNull(loadPendingReport(arquivoDaCopiaEscondida()))
+        assertEquals(listOf(SessionEvent.AttemptRejected::class), copia.log.map { it::class })
+    }
+
+    // Etiqueta lida do pacote guardado de verdade (guardarPacoteDeConteudoDeExemplo, acima) --
+    // nunca escrita à mão a partir de como ContentPackageTestFixtures.kt numera as etiquetas.
+    private fun etiquetaDoPrimeiroEvento(posicao: Int): String =
+        listStoredContentInstances(contentPackagesDirectory(RuntimeEnvironment.getApplication()))
+            .single()
+            .eventNamed(nomeDoPrimeiroEvento)
+            .frames[posicao - 1]
+            .tagId
 
     @Test
     fun `pausar na tela de jogo leva a sessao pausada`() {

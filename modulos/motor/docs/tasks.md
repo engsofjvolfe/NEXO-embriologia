@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.90.0 |
-| Data | 21-12-2026 |
+| Versão | 0.91.0 |
+| Data | 22-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,20 +48,87 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Escrever o código de `decisions/0055` (cópia automática e
-      escondida do relatório mais recente, e a checagem no
-      lançamento do aplicativo).**
+- [ ] **Fazer a peça lida com a referência à mostra contar como
+      tentativa — hoje uma sessão real fica parada na referência.**
 
-      *Resumo simples:* o mecanismo já foi decidido — falta só
-      escrever de verdade.
+      *Resumo simples:* toda sessão começa mostrando a referência, e
+      a decisão do gatilho de toque diz que ela avança quando uma peça
+      é lida. Hoje a leitura feita nesse momento é ignorada, e a tela
+      de referência não reage a toque: numa sessão real, nenhuma
+      tentativa chega a ser registrada.
 
-      *Detalhe técnico:* `core/report.PendingReport` e as três
-      funções (`savePendingReport`/`loadPendingReport`/
-      `deletePendingReport`), o caminho real do arquivo em `app`, a
-      checagem nova em `MotorApp()` (depois da checagem de sessão
-      pausada) e a ligação com `ResultScreen` já existente — ver
-      [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
-      Nenhum arquivo de código escrito ainda.
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>).
+      O comportamento esperado já está decidido —
+      [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+      decisão 6 —; falta a implementação.
+
+- [ ] **Decidir o que fazer quando o arquivo da sessão pausada ou o
+      da cópia escondida do relatório estiver ilegível — hoje isso
+      derruba a abertura do aplicativo.**
+
+      *Resumo simples:* ao abrir, o aplicativo lê sozinho dois
+      arquivos que ele mesmo guardou: a sessão pausada e a cópia
+      escondida do relatório mais recente. Se um deles estiver
+      estragado (por exemplo, uma gravação interrompida no meio), a
+      leitura falha e o aplicativo fecha antes de mostrar qualquer
+      tela — e de novo a cada abertura, enquanto o arquivo continuar
+      lá.
+
+      *Detalhe técnico:* `loadSessionState` (`core/session`,
+      [decisions/0010](<../decisions/0010-persistencia-do-estado-de-sessao-pausada.md>))
+      e `loadPendingReport` (`core/report`,
+      [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>))
+      devolvem nulo só quando o arquivo não existe; com conteúdo que
+      não é JSON válido, a leitura (`readJsonFile`,
+      `SessionStatePersistence.kt`) lança exceção, e `MotorApp()`
+      chama as duas na primeira composição (`launchScreenFor`), sem
+      proteção nenhuma. Decidir isso exige escolha real entre
+      alternativas (ex.: tratar o arquivo ilegível como inexistente e
+      apagá-lo; guardá-lo de lado, sem apagar; avisar a pessoa antes
+      de seguir) — sem ADR ainda. Achado na revisão independente da
+      implementação de decisions/0055.
+
+- [ ] **Decidir se "Compartilhar", na tela de Resultado, passa a
+      percorrer a lista de formatos do relatório, em vez de planilha e
+      documento fixos.**
+
+      *Resumo simples:* "Exportar" oferece os formatos a partir de uma
+      lista única, guardada como dado; "Compartilhar" manda sempre os
+      mesmos dois arquivos, planilha (CSV) e documento (PDF), escritos
+      à mão no código. Acrescentar um formato à lista exigiria também
+      mexer, à mão, no código de compartilhar.
+
+      *Detalhe técnico:* `ReportFormat` (`core/report`,
+      [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+      decisão 2) já é o único lugar de dado pra formato.
+      `buildReportShareIntent(csvUri, pdfUri)`
+      (`app/report/ReportShareIntent.kt`) recebe exatamente dois
+      endereços, e `shareReport` (`MotorApp.kt`) escreve CSV e depois
+      PDF, um dentro do retorno do outro — a forma que a decisão 4 de
+      [decisions/0019](<../decisions/0019-mecanismo-de-geracao-guarda-e-compartilhamento-do-relatorio.md>)
+      fixa ("os dois arquivos daquela sessão, CSV e PDF, juntos numa
+      única ação"). Mudar isso revê aquela decisão — escolha pra uma
+      ADR própria, ainda sem ADR. Achado na revisão independente da
+      implementação de decisions/0055.
+
+- [ ] **Escrever num lugar só a regra "erro é tentativa rejeitada" —
+      hoje ela aparece em duas funções do núcleo.**
+
+      *Resumo simples:* o núcleo (a parte do aplicativo que guarda as
+      regras do jogo) conta erros em dois lugares, cada um com a
+      própria cópia da mesma regra: um conta os erros de um evento, o
+      outro os da sessão inteira, pra tela de Resultado.
+
+      *Detalhe técnico:* `errorCount` (`core/session/SessionState.kt`,
+      erros de um evento, EI-ERR-02) e `reportErrorCount`
+      (`core/report/Report.kt`, erros da sessão inteira,
+      [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>))
+      repetem o mesmo teste sobre o registro
+      (`it is SessionEvent.AttemptRejected`). Unificar mexe na forma de
+      uma das duas funções (por exemplo, `errorCount` com evento
+      opcional) — sem decisão ainda. Achado na revisão independente da
+      implementação de decisions/0055.
 
 - [ ] **Escrever o teste instrumentado de exportar/compartilhar em
       formato PDF a partir da tela de Resultado, pelo `MotorApp()`
@@ -151,7 +218,11 @@ Convenção dos códigos citados aqui:
       provavelmente segue o mesmo padrão já aceito em
       [decisions/0010](<../decisions/0010-persistencia-do-estado-de-sessao-pausada.md>)
       (arquivo simples, núcleo recebe o caminho de fora), mas isso
-      ainda não foi decidido numa ADR própria.
+      ainda não foi decidido numa ADR própria. A cópia escondida do
+      relatório já grava a configuração e o nome da instância, só pro
+      relatório — forma de `PendingReport` em
+      [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>);
+      o arquivo da sessão pausada segue sem os dois.
 
 - [ ] **Garantir que o aplicativo já inclua, de fábrica, ao menos um
       pacote de conteúdo completo, sem exigir importação no primeiro
@@ -414,6 +485,28 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Escrever o código de `decisions/0055` (cópia automática e
+      escondida do relatório mais recente, e a checagem no
+      lançamento do aplicativo).** Resolvido — ver
+      [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>)
+      e
+      [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>)
+      (forma da cópia e do que o fim da sessão entrega). Quatro pontos
+      ficaram de fora, virando pendências novas no topo de "Em aberto"
+      (peça lida com a referência à mostra ignorada, achado em
+      [findings.md](<findings.md#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>);
+      arquivo guardado ilegível derruba a abertura do aplicativo;
+      "Compartilhar" com formatos fixos; regra "erro é tentativa
+      rejeitada" escrita duas vezes no núcleo).
+      Compartilhar e exportar em PDF seguem sem teste automatizado —
+      mesma pendência de teste instrumentado já aberta acima. O momento
+      em que `MotorApp()` grava a cópia — dentro da função de escrita de
+      `onExitConfirmed`, antes de o estado retomável ser apagado
+      (decisions/0056, decisão 2) — também fica sem teste próprio, por
+      não ter como ser observado de fora; a mesma ordem, do lado do
+      `SessionViewModel`, tem teste em `SessionViewModelTest.kt`. Testado ao
+      vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug --rerun-tasks`, `BUILD SUCCESSFUL`.
 - [x] **Avaliar guardar uma cópia automática do relatório na área
       privada do aplicativo, com uma tela de histórico pra reabrir
       depois.** Resolvido — ver
@@ -1087,5 +1180,6 @@ como mudança de conteúdo real. -->
 | 0.88.0 | 20-12-2026 | Pendência "Ligar os botões de exportar/compartilhar..." reescrita, ponteiro pra ADR nova. Pendência nova acrescentada (cópia automática privada, adiada). | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.89.0 | 20-12-2026 | Pendência do botão "Exportar"/janela de formato/aviso de saída resolvida — movida para Resolvidas. Pendência do teste instrumentado de sair/terminar sessão estreitada: só o caminho que desenha PDF de verdade continua sem teste automatizado. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.90.0 | 21-12-2026 | Pendência "Avaliar guardar uma cópia automática do relatório..." resolvida — movida para Resolvidas: cópia automática sim, tela de histórico não. Pendência nova acrescentada em seu lugar, só pra escrever o código. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
+| 0.91.0 | 22-12-2026 | Pendência "Escrever o código de `decisions/0055`..." resolvida — movida para Resolvidas. Quatro pendências novas no topo de "Em aberto" (peça lida com a referência à mostra ignorada; arquivo guardado ilegível derruba a abertura do aplicativo; "Compartilhar" com formatos fixos; regra "erro é tentativa rejeitada" escrita duas vezes no núcleo). Pendência "Persistir a configuração da sessão..." ganha ponteiro pra forma já gravada pela cópia escondida. | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

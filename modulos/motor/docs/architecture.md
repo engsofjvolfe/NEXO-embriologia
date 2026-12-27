@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.69.0 |
-| Data | 21-12-2026 |
+| Versão | 0.70.0 |
+| Data | 22-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -718,11 +718,12 @@ aparelho, e o atalho de compartilhar na tela de resultado (DA-RET-14):
 nota de acompanhamento incluída (motivo completo em
 [findings.md](<findings.md#2026-08-15-mecanismo-de-pdf-incompativel-com-core>)).
 
-API pública do lado `core` — monta só dado, nunca desenha nem escreve
-arquivo de verdade, recebendo o registro de `session` (`SessionEvent`)
-e a configuração da sessão como parâmetro (esta última ainda sem
-produtor real, porque depende da tela de configuração de sessão,
-ainda pendente — ver [`tasks.md`](tasks.md)):
+API pública do lado `core` — monta o conteúdo dos dois formatos, nunca
+desenha nem escreve o relatório no aparelho (isso é `app/report`, abaixo),
+recebendo o registro de `session` (`SessionEvent`) e a configuração da
+sessão (`SessionConfiguration`, montada por
+`app/ui/SessionConfigurationBuilder.kt` — ver "Ponto de entrada real
+(MotorApp)", abaixo) como parâmetro:
 
 ```
 core/report/
@@ -730,19 +731,26 @@ core/report/
               tudo ligado a formato (decisions/0054): nenhum dos três campos é calculado a
               partir de outro
               EventConfiguration(eventName, skipEnabled, hintThreshold, studyThreshold),
-              SessionConfiguration(eventNames, startingPosition, idleThresholdMillis, events),
+              SessionConfiguration(eventNames, startingPosition, idleThresholdMillis, events) —
+              os dois com @Serializable, gravados dentro de PendingReport (decisions/0056)
               sessionEventTypeName(event: SessionEvent): String — nome em português de cada
               uma das sete variantes de SessionEvent, usado nas duas linhas abaixo
               buildReportCsv(configuration, log: List<SessionEvent>): String — texto CSV,
               escapado conforme RFC 4180 (DA-REG-01), terminador de linha CRLF
               buildReportPdfLines(configuration, log: List<SessionEvent>): List<String> —
               uma linha de texto por item; app/report desenha cada linha, nunca decide o texto
-  PendingReport.kt   PendingReport(csv: String, pdfLines: List<String>) — mesmo conteúdo das
-              duas funções acima, embrulhado pra persistir; savePendingReport(file: File,
-              report: PendingReport), loadPendingReport(file: File): PendingReport?,
-              deletePendingReport(file: File) — mesmo padrão de java.io.File já usado em
-              core/session (decisions/0010) e core/content (decisions/0046), nunca API de
-              armazenamento do Android — decisions/0055
+              reportErrorCount/reportSkipCount/reportPauseCount(log: List<SessionEvent>): Int —
+              os três números da tela de Resultado (DA-RET-14), contados sobre o registro
+              (EI-ERR-02) — decisions/0056
+  PendingReport.kt   PendingReport(instanceName: String, configuration: SessionConfiguration,
+              log: List<SessionEvent>) — o registro da sessão, nunca o texto pronto: fonte
+              única dos três números e do texto de cada formato (decisions/0056);
+              savePendingReport(file: File, report: PendingReport), loadPendingReport(file:
+              File): PendingReport?, deletePendingReport(file: File) — gravadas e lidas pelo
+              mesmo código de SessionStatePersistence.kt (core/session, JSON de decisions/0011),
+              nunca uma cópia dele; mesmo padrão de java.io.File de core/session (decisions/0010)
+              e core/content (decisions/0046), nunca API de armazenamento do Android —
+              decisions/0055
 ```
 
 API do lado `app` — só aqui existe classe do Android:
@@ -755,7 +763,8 @@ app/report/
                           onWritten: (Uri) -> Unit) — os dois caminhos da decisão 3 de
                           decisions/0019 (MediaStore.Downloads a partir do Android 10;
                           getExternalStoragePublicDirectory + MediaScannerConnection.scanFile
-                          antes disso), sempre entregando um content:// Uri pro callback
+                          antes disso), entregando pro callback o content:// Uri do arquivo
+                          já escrito
   ReportShareIntent.kt    buildReportShareIntent(csvUri, pdfUri): Intent — ACTION_SEND_MULTIPLE,
                           tipo genérico "*/*", decisão 4 de decisions/0019
   PendingReportFile.kt    caminho real (context.filesDir) do arquivo que guarda o
@@ -771,13 +780,13 @@ explícito da pessoa; desenho e motivo completos em
 [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
 não repetidos aqui.
 
-No mesmo instante em que monta o conteúdo em memória, o aplicativo também chama
-`savePendingReport` sozinho, sem pedir nada — uma cópia escondida, só na área privada do
-aplicativo, nunca na pasta pública "Downloads". Essa cópia existe só pra garantir que
-sempre sobra algo recuperável, mesmo que a pessoa nunca peça "Exportar"; some de novo
-assim que deixar de ser necessária (exportada, compartilhada, ou descartada de propósito
-numa segunda chance de decidir). Mecanismo completo, incluindo onde isso se liga ao
-lançamento do aplicativo: [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
+O aplicativo também guarda sozinho, sem pedir nada, uma cópia escondida do relatório mais
+recente (`PendingReport`) — só na área privada do aplicativo, nunca na pasta pública
+"Downloads" —, pra garantir que sempre sobra algo recuperável, mesmo que a pessoa nunca peça
+"Exportar". Quando essa cópia é gravada, reaberta e apagada:
+["Ponto de entrada real (MotorApp)", abaixo](#ponto-de-entrada-real-motorapp); motivo
+completo em
+[decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
 
 Lado `core` testável com `kotlin-test` + JUnit Jupiter
 ([decisions/0005](<../decisions/0005-abordagem-de-teste-do-nucleo-do-motor.md>)),
@@ -989,14 +998,16 @@ resolução do achado
 nunca antes chamada por nenhum caminho de `app` — mesmo padrão do
 gatilho de ociosidade, descrito duas linhas abaixo, só que disparado
 pela pessoa em vez de por tempo. `onExitConfirmed` recebe, como
-parâmetro obrigatório, a função que escreve o relatório de verdade
-(`writeReport: (csv: String, pdfLines: List<String>) -> Unit`) — chama
-essa função com o conteúdo já montado por `core/report`
-(`buildReportCsv`/`buildReportPdfLines`, decisions/0019) antes de
-apagar o estado retomável da sessão (`deleteSessionState`,
-decisions/0010), garantindo por construção a ordem que EI-PAU-04
-exige, mesmo sem a tela de resultado existir ainda — motivo completo
-em [decisions/0023](<../decisions/0023-geracao-do-relatorio-de-saida-antes-de-apagar-a-sessao.md>).
+parâmetro obrigatório, a função que recebe o relatório da sessão
+(`writeReport: (PendingReport) -> Unit`) — chama essa função com o
+registro da sessão (`PendingReport`, `core/report`) antes de apagar o
+estado retomável (`deleteSessionState`, decisions/0010), garantindo
+por construção a ordem que EI-PAU-04 exige — motivo da ordem em
+[decisions/0023](<../decisions/0023-geracao-do-relatorio-de-saida-antes-de-apagar-a-sessao.md>),
+forma do parâmetro em
+[decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>).
+O `SessionViewModel` não conta nem monta texto de relatório — só
+entrega o registro.
 
 O gatilho de ociosidade (EI-PAU-06) também já está escrito: uma
 corrotina em `viewModelScope`, reiniciada a cada tentativa nova, conta
@@ -1029,7 +1040,8 @@ classe do Android envolvida
 *Em resumo:* separado da lógica de sessão (já descrita acima), falta descrever qual tela o
 aplicativo mostra primeiro ao abrir, e como ele troca de uma tela pra outra conforme a pessoa usa.
 `app/ui/MotorApp.kt` é essa peça — decide, ao abrir, se existe uma sessão pausada esperando
-retomada (EI-NAV-01) ou se mostra a navegação normal (EI-NAV-02), e encadeia as sete telas de
+retomada (EI-NAV-01), se reabre o Resultado guardado na cópia escondida do relatório mais recente
+(decisions/0055) ou se mostra a navegação normal (EI-NAV-02), e encadeia as sete telas de
 navegação já escritas com a tela de jogo.
 
 *Em detalhe técnico:* mecanismo de troca de tela decidido em
@@ -1067,12 +1079,13 @@ AppScreen.Game           pausar -> AppScreen.Paused
                           saída confirmada -> AppScreen.Result
                           continuar, hasNextEvent true -> continua em AppScreen.Game
                           continuar, hasNextEvent false -> AppScreen.Result
-AppScreen.Result         "Voltar à navegação", já exportado/compartilhado -> AppScreen.Navigation,
-                          deletePendingReport se este Resultado veio da abertura do app
-                          (decisions/0055)
+AppScreen.Result         exportar ou compartilhar, arquivo escrito -> deletePendingReport
+                          (decisions/0055), continua em AppScreen.Result
+                          "Voltar à navegação", já exportado/compartilhado -> AppScreen.Navigation
                           "Voltar à navegação", nada exportado/compartilhado ainda -> aviso
-                          (decisions/0054) antes de continuar; confirmando sair mesmo assim
-                          vindo da abertura do app -> deletePendingReport (decisions/0055)
+                          (decisions/0054) antes de continuar; confirmando sair mesmo assim ->
+                          AppScreen.Navigation, com deletePendingReport só se este Resultado
+                          veio da abertura do app (decisions/0055)
 ```
 
 O gatilho de `AppScreen.ImportContent` e de `AppScreen.Consent`, incluindo o mecanismo de lembrar a
@@ -1118,10 +1131,11 @@ já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
   partir do `SessionState` já lido do arquivo: `SessionState` (decisions/0027) não guarda a que
-  instância a sessão pertence, e `SessionConfiguration` (`core/report`) nunca é persistida — as
-  duas faltas juntas, não a falta de um lugar pra guardar o conteúdo (já resolvida em
-  decisions/0046), impedem montar o `SessionViewModel` de volta (`instance`/`configuration`,
-  parâmetros obrigatórios do construtor, decisions/0026). Achado completo em
+  instância a sessão pertence, e o arquivo da sessão pausada não guarda a `SessionConfiguration`
+  (`core/report`) — as duas faltas juntas, não a falta de um lugar pra guardar o conteúdo (já
+  resolvida em decisions/0046), impedem montar o `SessionViewModel` de volta
+  (`instance`/`configuration`, parâmetros obrigatórios do construtor, decisions/0026). Achado
+  completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
   registrado como pendência em [`tasks.md`](tasks.md).
 
@@ -1138,23 +1152,32 @@ contíguo a partir do evento escolhido; EI-SES-08, item avulso limitado a si mes
 `core/session.sessionEventNames`, já existente) e monta a `SessionConfiguration`/`EventConfiguration`
 que o construtor de `SessionViewModel` exige (decisions/0026). `SessionGameScreen` passa a receber
 o estado real (`onScreenAcknowledged`/`onSkipRequested`/`onContinueRequested` chamando o
-`ViewModel` de verdade) e `ResultScreen` as contagens reais (`errorCount()`/`skipCount()`/`pauseCount()`, três métodos novos
-em `SessionViewModel.kt`, cada um derivado do registro já acumulado, nunca um contador à parte —
-mesmo cuidado já tomado em `core/session.errorCount`). Unidade do campo "Tempo de ociosidade"
+`ViewModel` de verdade) e `ResultScreen` as contagens reais (funções de contagem de
+`core/report`, ver [pacote `report`](#pacote-report--desenho-interno)).
+Unidade do campo "Tempo de ociosidade"
 (texto livre, nunca decidida antes): segundos, ver
 [decisions/0049](<../decisions/0049-unidade-do-campo-tempo-de-ociosidade.md>). Uma lacuna revelada
 por esta ligação — os botões de exportar/compartilhar do Resultado, sem ligação nenhuma — ficou de
 fora de propósito naquela tarefa, registrada em [findings.md](findings.md) e resolvida depois em
 [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
 
-`MotorApp()` guarda em memória (`ReportContent`, privado) o CSV e as linhas de PDF que
-`onExitConfirmed` já monta, e liga `ResultScreen` a `exportReportFormat`/`shareReport`
-(`MotorApp.kt`, novos) — desenho completo, motivo e alternativas descartadas, não repetidos aqui:
-[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>).
-Essa mesma montagem agora também grava, sozinha, um `PendingReport` na área privada do
-aplicativo — garantia extra, independente de a pessoa ainda estar naquela tela ou já ter
-saído; mecanismo completo em
-[decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>).
+`AppScreen.Result` carrega o registro da sessão (`PendingReport`) e a marca de que veio da
+abertura do aplicativo (`reopenedAtLaunch`, falsa em qualquer outro caminho) — o dado viaja
+dentro da própria tela, nunca num estado solto ao lado dela, mesmo mecanismo de
+`AppScreen.Consent`
+([decisions/0051](<../decisions/0051-consentimento-recebe-a-instancia-real-via-appscreen.md>)).
+O registro chega por um de dois caminhos: lido da cópia guardada, na abertura do aplicativo
+(tabela acima), ou entregue por `onExitConfirmed`, ao terminar uma sessão — `MotorApp()` grava
+a cópia escondida (`savePendingReport`) de dentro da função de escrita, antes de o estado
+retomável ser apagado. Sem `SessionViewModel` reconstruído (retomada de sessão pausada,
+limitação acima), não existe registro: `AppScreen.Result` vai sem ele, com os três números
+zerados, nada a exportar e nenhuma cópia gravada. `ResultScreen` liga "Exportar"/"Compartilhar" a
+`writeReportFormat`/`shareReport` (`MotorApp.kt`), que montam o texto de cada formato a partir
+do registro só na hora do pedido. Desenho completo, motivo e alternativas descartadas, não
+repetidos aqui:
+[decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+[decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e
+[decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>).
 
 `MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
 chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
@@ -1406,5 +1429,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.67.0 | 20-12-2026 | Seção do pacote `report` corrigida: a chamada ao código de exportar/compartilhar segue pendente, mas o gatilho deixa de ser automático. Tabela de encadeamento de "Ponto de entrada real (MotorApp)" ganha a condição nova no "Voltar à navegação" da tela de Resultado. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.68.0 | 20-12-2026 | Seção "Ponto de entrada real (MotorApp)" ganha o ponteiro pro mecanismo real de exportar/compartilhar, substituindo a pendência registrada na linha anterior; API pública do pacote `report` (`core/report/Report.kt`) ganha `ReportFormat`, que faltava na listagem. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.69.0 | 21-12-2026 | Pacote `report` ganha `PendingReport` (core) e `PendingReportFile` (app) — cópia automática e escondida do relatório mais recente, na área privada do aplicativo. Seção "Ponto de entrada real (MotorApp)" estendida: abertura do app passa a checar também um relatório pendente, depois da checagem de sessão pausada, abrindo direto em `AppScreen.Result` quando existir; tabela de encadeamento ganha as duas chamadas a `deletePendingReport`. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
+| 0.70.0 | 22-12-2026 | Pacote `report`: `PendingReport` guarda o registro da sessão (instância, configuração, acontecimentos) em vez do texto pronto, gravado e lido pelo mesmo código da sessão pausada; `SessionConfiguration`/`EventConfiguration` ganham `@Serializable`; acrescentadas três funções de contagem pra tela de Resultado; `ReportFileWriter.kt` descrito avisando arquivo escrito só depois de escrever; a introdução da API do lado `core` ganha `SessionConfigurationBuilder.kt` como quem monta a configuração da sessão; parágrafo da cópia escondida reduzido a ponteiro pra "Ponto de entrada real (MotorApp)". "Ligação com o núcleo do motor": `onExitConfirmed` entrega o registro em vez do texto pronto, e `SessionViewModel` deixa de contar e de montar texto de relatório. "Ponto de entrada real (MotorApp)": o resumo da seção ganha a reabertura do Resultado guardado; `AppScreen.Result` ganha o registro, gravado como cópia escondida antes de o estado retomável ser apagado, e fica sem ele quando não existe `SessionViewModel` reconstruído; a tabela de encadeamento ganha a linha de exportar/compartilhar e muda quando a cópia é apagada; a limitação de retomar sessão pausada deixa de dizer que a `SessionConfiguration` nunca é gravada. | Resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

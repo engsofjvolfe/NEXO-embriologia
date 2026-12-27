@@ -23,6 +23,7 @@ import org.nexo.motor.app.connectivity.RadioStateListener
 import org.nexo.motor.app.connectivity.hasBluetoothPermissions
 import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.app.report.buildReportShareIntent
+import org.nexo.motor.app.report.pendingReportFile
 import org.nexo.motor.app.report.renderReportPdf
 import org.nexo.motor.app.report.writeReportCsv
 import org.nexo.motor.app.report.writeReportPdf
@@ -33,8 +34,17 @@ import org.nexo.motor.core.content.retentionPeriodText
 import org.nexo.motor.core.content.sanitizeFileNameBase
 import org.nexo.motor.core.content.sanitizeInstanceFileName
 import org.nexo.motor.core.content.storeContentPackage
+import org.nexo.motor.core.report.PendingReport
 import org.nexo.motor.core.report.ReportFormat
 import org.nexo.motor.core.report.SessionConfiguration
+import org.nexo.motor.core.report.buildReportCsv
+import org.nexo.motor.core.report.buildReportPdfLines
+import org.nexo.motor.core.report.deletePendingReport
+import org.nexo.motor.core.report.loadPendingReport
+import org.nexo.motor.core.report.reportErrorCount
+import org.nexo.motor.core.report.reportPauseCount
+import org.nexo.motor.core.report.reportSkipCount
+import org.nexo.motor.core.report.savePendingReport
 import org.nexo.motor.core.session.SessionState
 import org.nexo.motor.core.session.deleteSessionState
 import org.nexo.motor.core.session.loadSessionState
@@ -54,34 +64,32 @@ private fun readStoredFrameImage(context: Context, instanceName: String, path: S
     ContentPackageArchive(File(contentPackagesDirectory(context), sanitizeInstanceFileName(instanceName)))
         .use { it.readImage(path) }
 
-// decisions/0054: conteúdo do relatório já montado (core/report.buildReportCsv/
-// buildReportPdfLines, chamado de dentro de SessionViewModel.onExitConfirmed) -- guardado aqui em
-// memória, nunca escrito em arquivo sozinho; só vira arquivo de verdade quando a pessoa pede
-// "Exportar" ou "Compartilhar" na tela de Resultado.
-private data class ReportContent(val instanceName: String, val csv: String, val pdfLines: List<String>)
-
-// Nome de arquivo do relatório, único lugar que combina o nome base (sanitizado) com a extensão
-// de um formato -- `ReportFormat.extension`, nunca escrita de novo aqui; reaproveitado pelas duas
-// funções abaixo, que antes repetiam essa montagem cada uma por conta própria.
-private fun reportFileName(content: ReportContent, format: ReportFormat): String =
-    "${sanitizeFileNameBase(content.instanceName)}.${format.extension}"
-
-// decisions/0054, ponto 2: escreve só o formato escolhido -- a única ação que grava arquivo de
-// verdade por trás do botão "Exportar", disparada só por esse pedido explícito.
-private fun exportReportFormat(context: Context, content: ReportContent, format: ReportFormat) {
+// Escreve um formato do relatório na pasta pública -- a única escrita de arquivo de verdade, por
+// trás de "Exportar" e "Compartilhar", sempre por pedido explícito (decisions/0054). Único lugar
+// que monta o texto de cada formato a partir do registro da sessão (decisions/0056) e que combina
+// o nome base (sanitizado) com a extensão do formato (`ReportFormat.extension`, nunca escrita de
+// novo aqui).
+private fun writeReportFormat(context: Context, report: PendingReport, format: ReportFormat, onWritten: (Uri) -> Unit) {
+    val fileName = "${sanitizeFileNameBase(report.instanceName)}.${format.extension}"
     when (format) {
-        ReportFormat.CSV -> writeReportCsv(context, reportFileName(content, format), content.csv) {}
-        ReportFormat.PDF -> writeReportPdf(context, reportFileName(content, format), renderReportPdf(content.pdfLines)) {}
+        ReportFormat.CSV -> writeReportCsv(context, fileName, buildReportCsv(report.configuration, report.log), onWritten)
+        ReportFormat.PDF -> writeReportPdf(
+            context,
+            fileName,
+            renderReportPdf(buildReportPdfLines(report.configuration, report.log)),
+            onWritten,
+        )
     }
 }
 
-// decisions/0054, ponto 3 (igual a decisions/0019, decisão 4): monta os dois formatos na hora,
-// entrega direto pra outro aplicativo -- escreve os dois arquivos pra obter o Uri de cada um
-// (exigido por ACTION_SEND_MULTIPLE), encadeado porque o caminho anterior ao Android 10 só
-// devolve o Uri de forma assíncrona (MediaScannerConnection.scanFile).
-private fun shareReport(context: Context, content: ReportContent) {
-    writeReportCsv(context, reportFileName(content, ReportFormat.CSV), content.csv) { csvUri ->
-        writeReportPdf(context, reportFileName(content, ReportFormat.PDF), renderReportPdf(content.pdfLines)) { pdfUri ->
+// decisions/0054, ponto 3: monta os dois formatos na hora e entrega direto pra outro aplicativo --
+// escreve os dois arquivos pra obter o Uri de cada um (exigido por ACTION_SEND_MULTIPLE),
+// encadeado porque o caminho anterior ao Android 10 só devolve o Uri de forma assíncrona
+// (MediaScannerConnection.scanFile). `onShared` roda depois dos dois arquivos escritos.
+private fun shareReport(context: Context, report: PendingReport, onShared: () -> Unit) {
+    writeReportFormat(context, report, ReportFormat.CSV) { csvUri ->
+        writeReportFormat(context, report, ReportFormat.PDF) { pdfUri ->
+            onShared()
             context.startActivity(buildReportShareIntent(csvUri, pdfUri))
         }
     }
@@ -108,11 +116,12 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
 
 /**
  * Ponto de entrada real das telas do motor -- decide, ao abrir, entre sessão pausada
- * (EI-NAV-01) e navegação normal (EI-NAV-02), e encadeia as nove telas de navegação com a tela
- * de jogo. Mecanismo decidido em decisions/0040. Encadeamento de pausar/sair confere com o
- * protótipo navegável já validado (decisions/0036): pausar leva à tela de Sessão pausada
- * (DA-RET-01), sair confirmado leva ao Resultado (DA-RET-14, EI-PAU-04), nunca direto à
- * Navegação. Gatilho de Consentimento e de Importar conteúdo: decisions/0045.
+ * (EI-NAV-01), a cópia escondida do relatório mais recente (decisions/0055) e navegação normal
+ * (EI-NAV-02), e encadeia as telas de navegação com a tela de jogo. Mecanismo decidido em
+ * decisions/0040. Encadeamento de pausar/sair confere com o protótipo navegável já validado
+ * (decisions/0036): pausar leva à tela de Sessão pausada (DA-RET-01), sair confirmado leva ao
+ * Resultado (DA-RET-14, EI-PAU-04), nunca direto à Navegação. Gatilho de Consentimento e de
+ * Importar conteúdo: decisions/0045.
  *
  * A Navegação lê `listStoredContentInstances` de verdade (decisions/0046, decisions/0048); tocar
  * num evento real resolve a seleção de verdade e monta uma sessão real (decisions/0048) -- só o
@@ -133,7 +142,13 @@ private sealed interface AppScreen {
     data class Consent(val instance: ContentInstance) : AppScreen
     data object ImportContent : AppScreen
     data object Game : AppScreen
-    data object Result : AppScreen
+
+    // decisions/0056: o registro mostrado viaja dentro da própria tela, nunca num estado solto ao
+    // lado dela (mesmo mecanismo de Consent, decisions/0051) -- nulo só no caminho de
+    // demonstração, sem sessão real. decisions/0055: `reopenedAtLaunch` diz se este Resultado veio
+    // da abertura do aplicativo (cópia escondida reaberta) ou do fim de uma sessão agora -- decide
+    // se confirmar sair sem exportar apaga a cópia (decisão 4b).
+    data class Result(val report: PendingReport?, val reopenedAtLaunch: Boolean = false) : AppScreen
 }
 
 // EI-REG-09: finalidade (texto livre, escrito por quem monta o conteúdo) e prazo (convertido do
@@ -153,9 +168,9 @@ private data class PendingSessionStart(
     val initialState: SessionState,
 )
 
-// Sessão real em jogo: o ViewModel (decisions/0026) e o nome da instância a que ele pertence, só
-// pra nomear o arquivo de relatório (EI-REG-05) -- null enquanto AppScreen.Game mostra o caminho
-// de retomada de sessão pausada, ainda sem reconstrução real (ver tasks.md/findings.md).
+// Sessão real em jogo: o ViewModel (decisions/0026) e o nome da instância a que ele pertence, pra
+// ler as imagens dos fotogramas do pacote guardado -- null enquanto AppScreen.Game mostra o
+// caminho de retomada de sessão pausada, ainda sem reconstrução real (ver tasks.md/findings.md).
 private data class ActiveSession(val viewModel: SessionViewModel, val instanceName: String)
 
 private fun activateSession(pending: PendingSessionStart, context: Context): ActiveSession = ActiveSession(
@@ -168,13 +183,21 @@ private fun activateSession(pending: PendingSessionStart, context: Context): Act
     instanceName = pending.instance.name,
 )
 
-// Visível (não privado) pra MotorAppTest.kt montar o mesmo caminho de arquivo sem duplicar o
-// nome, separado da função abaixo porque o teste não tem um Context de produção pra passar por
-// ela inteira.
-internal const val PAUSED_SESSION_FILE_NAME = "sessao-pausada.json"
+private const val PAUSED_SESSION_FILE_NAME = "sessao-pausada.json"
 
-private fun pausedSessionFile(context: Context): File =
+// Visível (não privado) pra MotorAppTest.kt preparar e conferir o mesmo arquivo, mesmo papel de
+// contentPackagesDirectory, acima.
+internal fun pausedSessionFile(context: Context): File =
     File(context.filesDir, PAUSED_SESSION_FILE_NAME)
+
+// decisions/0040 (EI-NAV-01/EI-NAV-02), estendido por decisions/0055 (decisão 3): sessão pausada
+// primeiro; sem ela, a cópia escondida do relatório mais recente; sem as duas, a Navegação. Cada
+// arquivo lido uma vez só, na primeira composição.
+private fun launchScreenFor(context: Context): AppScreen {
+    loadSessionState(pausedSessionFile(context))?.let { return AppScreen.Paused(it.expectedEventName) }
+    loadPendingReport(pendingReportFile(context))?.let { return AppScreen.Result(it, reopenedAtLaunch = true) }
+    return AppScreen.Navigation
+}
 
 @Composable
 fun MotorApp(
@@ -184,22 +207,12 @@ fun MotorApp(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var current by remember {
-        val paused = loadSessionState(pausedSessionFile(context))
-        mutableStateOf<AppScreen>(
-            if (paused != null) AppScreen.Paused(paused.expectedEventName) else AppScreen.Navigation,
-        )
-    }
+    var current by remember { mutableStateOf(launchScreenFor(context)) }
     // Caminho de retomada de sessão pausada -- ainda não reconstrói o SessionViewModel de verdade
     // (findings.md, 2026-12-14); AppScreen.Game usa isto quando activeSession é null.
     var gameUiState by remember { mutableStateOf(conteudoInicialDeEstadoDeJogo()) }
     var activeSession by remember { mutableStateOf<ActiveSession?>(null) }
     var pendingSessionStart by remember { mutableStateOf<PendingSessionStart?>(null) }
-    // decisions/0054: conteúdo do relatório já gerado (EI-PAU-04, dentro do próprio
-    // onExitConfirmed), aguardando um pedido explícito de exportar/compartilhar na tela de
-    // Resultado -- nulo enquanto AppScreen.Result mostra o caminho de demonstração sem sessão
-    // real (activeSession == null).
-    var reportContent by remember { mutableStateOf<ReportContent?>(null) }
     // decisions/0048: nenhum id recolhido por padrão -- toda instância/tema nasce expandido;
     // alternar um toque num item expansível soma ou tira o id dele deste conjunto.
     var collapsedNavigationEntryIds by remember { mutableStateOf(emptySet<String>()) }
@@ -269,15 +282,15 @@ fun MotorApp(
 
     // EI-REG-02/EI-PAU-04: relatório gerado ao final de TODA sessão, não só ao sair --
     // reaproveitado nos dois pontos que levam a AppScreen.Result (sair confirmado, terminar sem
-    // próximo evento), nunca duplicado entre eles. onExitConfirmed (decisions/0023) já monta o
-    // conteúdo (buildReportCsv/buildReportPdfLines) e limpa o estado retomável, nessa ordem, mesmo
-    // sem a tela de Resultado disparar isso sozinha -- só guarda esse conteúdo em memória aqui
-    // (decisions/0054), nunca escreve arquivo nenhum sem pedido explícito da pessoa.
+    // próximo evento), nunca duplicado entre eles. onExitConfirmed (decisions/0023) entrega o
+    // registro da sessão (decisions/0056) antes de limpar o estado retomável -- gravado ali mesmo
+    // como cópia escondida na área privada do aplicativo, nunca na pasta pública (decisions/0055),
+    // e levado pra tela de Resultado dentro da própria AppScreen.Result.
     fun finishSessionAndShowResult(session: ActiveSession) {
-        session.viewModel.onExitConfirmed { csv, pdfLines ->
-            reportContent = ReportContent(instanceName = session.instanceName, csv = csv, pdfLines = pdfLines)
+        session.viewModel.onExitConfirmed { report ->
+            savePendingReport(pendingReportFile(context), report)
+            current = AppScreen.Result(report)
         }
-        current = AppScreen.Result
     }
 
     when (val screen = current) {
@@ -455,10 +468,12 @@ fun MotorApp(
                     uiState = gameUiState,
                     onScreenAcknowledged = {},
                     onSkipRequested = {},
-                    onContinueRequested = { current = AppScreen.Result },
+                    // Sem SessionViewModel, não existe registro (architecture.md, Ponto de entrada
+                    // real): o Resultado vai sem ele.
+                    onContinueRequested = { current = AppScreen.Result(report = null) },
                     onExitRequested = { gameUiState = gameUiState.copy(exitConfirmationRequested = true) },
                     onExitCancelled = { gameUiState = gameUiState.copy(exitConfirmationRequested = false) },
-                    onExitConfirmed = { current = AppScreen.Result },
+                    onExitConfirmed = { current = AppScreen.Result(report = null) },
                     onPauseRequested = { current = AppScreen.Paused("") },
                     // conteudoInicialDeEstadoDeJogo() (decisions/0042) sempre começa em
                     // AwaitingAttempt e nunca chega a SessionScreen.Reference -- nunca chamada de
@@ -467,18 +482,30 @@ fun MotorApp(
                 )
             }
         }
-        AppScreen.Result -> {
-            val session = activeSession
-            val content = reportContent
+        is AppScreen.Result -> {
+            val report = screen.report
+            // decisions/0056: os três números saem do registro mostrado, pela regra única de
+            // core/report -- sem registro (caminho de demonstração), a lista vazia conta zero.
+            val log = report?.log.orEmpty()
+            // decisions/0055, decisão 4a: exportar ou compartilhar, em qualquer uma das duas telas
+            // de Resultado, apaga a cópia escondida depois de o arquivo de verdade ser escrito.
+            val discardPendingReport = { deletePendingReport(pendingReportFile(context)) }
             ResultScreen(
-                errorCount = session?.viewModel?.errorCount() ?: 0,
-                skipCount = session?.viewModel?.skipCount() ?: 0,
-                pauseCount = session?.viewModel?.pauseCount() ?: 0,
-                onExportFormatSelected = { format -> content?.let { exportReportFormat(context, it, format) } },
-                onShare = { content?.let { shareReport(context, it) } },
+                errorCount = reportErrorCount(log),
+                skipCount = reportSkipCount(log),
+                pauseCount = reportPauseCount(log),
+                onExportFormatSelected = { format ->
+                    report?.let { writeReportFormat(context, it, format) { discardPendingReport() } }
+                },
+                onShare = { report?.let { shareReport(context, it, onShared = discardPendingReport) } },
+                // decisions/0055, decisão 4b: só no Resultado reaberto na abertura do aplicativo
+                // confirmar sair sem exportar apaga a cópia -- ali é a segunda chance; no Resultado
+                // de uma sessão que acabou de terminar, a cópia continua guardada.
+                onExitWithoutExportingConfirmed = {
+                    if (screen.reopenedAtLaunch) discardPendingReport()
+                },
                 onBackToNavigation = {
                     activeSession = null
-                    reportContent = null
                     current = AppScreen.Navigation
                 },
             )

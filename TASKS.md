@@ -19,7 +19,10 @@
       peça física (NFC ou Bluetooth) já chega nessa lógica, o
       aplicativo já pede a permissão de Bluetooth em tempo de execução
       quando precisa dela, e os botões de exportar/compartilhar da
-      tela de Resultado já funcionam de verdade — falta ainda alguns
+      tela de Resultado já funcionam de verdade. Falta ainda fazer a
+      peça lida enquanto a imagem de referência do começo da sessão
+      está na tela contar como tentativa — hoje essa leitura é
+      ignorada, e uma sessão real fica parada ali —, além de alguns
       testes que exigem aparelho ou emulador de verdade.
 
       *Detalhe técnico:* ver

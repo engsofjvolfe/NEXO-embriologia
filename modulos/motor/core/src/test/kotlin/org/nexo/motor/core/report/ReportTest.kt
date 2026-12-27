@@ -94,4 +94,37 @@ class ReportTest {
         assertTrue(linhas.any { it.contains("Ponto de início: posição 1") })
         assertTrue(linhas.last() == "Histórico:")
     }
+
+    // decisions/0056: os três números da tela de Resultado contam o registro inteiro, de todos os
+    // eventos da sessão (design/wireframe.md, Resultado: "contados a partir do registro da
+    // sessão"). Cada variante aparece um número de vezes diferente de todas as outras (de 1 a 7), e
+    // os acontecimentos se alternam entre dois eventos: contar a variante errada, só a presença, ou
+    // só pausa manual ou só ociosidade, sempre dá outro número -- e só pausa manual mais ociosidade
+    // (6 + 7) dá 13.
+    private fun repetido(vezes: Int, variante: (eventName: String, timestamp: Long) -> SessionEvent): List<SessionEvent> =
+        List(vezes) { i -> variante(if (i % 2 == 0) "Evento A" else "Evento B", i.toLong()) }
+
+    private val registroComTodasAsVariantes =
+        repetido(1) { evento, horario -> SessionEvent.AttemptAccepted(evento, 1, horario) } +
+            repetido(2) { evento, horario -> SessionEvent.AttemptRejected(evento, 1, horario) } +
+            repetido(3) { evento, horario -> SessionEvent.HintUsed(evento, 1, horario) } +
+            repetido(4) { evento, horario -> SessionEvent.StudySuggestionShown(evento, 1, horario) } +
+            repetido(5) { evento, horario -> SessionEvent.PositionSkipped(evento, 1, horario) } +
+            repetido(6) { evento, horario -> SessionEvent.Paused(evento, 1, horario) } +
+            repetido(7) { evento, horario -> SessionEvent.WentIdle(evento, 1, horario) }
+
+    @Test
+    fun `reportErrorCount soma as tentativas rejeitadas de todos os eventos, numero Erros do Resultado, DA-RET-14`() {
+        assertEquals(2, reportErrorCount(registroComTodasAsVariantes))
+    }
+
+    @Test
+    fun `reportSkipCount soma as posicoes puladas de todos os eventos, numero Pulos do Resultado, DA-RET-14`() {
+        assertEquals(5, reportSkipCount(registroComTodasAsVariantes))
+    }
+
+    @Test
+    fun `reportPauseCount soma pausa manual e ociosidade numa contagem so, EI-PAU-01`() {
+        assertEquals(13, reportPauseCount(registroComTodasAsVariantes))
+    }
 }

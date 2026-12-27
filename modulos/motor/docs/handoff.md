@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.76.0 |
-| Data | 21-12-2026 |
+| Versão | 0.77.0 |
+| Data | 22-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -195,8 +195,14 @@
 - [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) —
   lacuna deixada por decisions/0054 contra EI-REG-05/EI-REG-06
   fechada: cópia automática e escondida do relatório mais recente,
-  sem tela de histórico. Escrita do código em si segue como
-  pendência própria.
+  sem tela de histórico.
+- [decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) —
+  relatório da sessão como registro dela: forma da cópia escondida e
+  do que o fim da sessão entrega decidida.
+- [core/src/main/kotlin/org/nexo/motor/core/report/PendingReport.kt](<../core/src/main/kotlin/org/nexo/motor/core/report/PendingReport.kt>) —
+  resolução de decisions/0055 e 0056: cópia escondida do relatório
+  mais recente, reaberta ao abrir o aplicativo, implementada e
+  testada.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -292,5 +298,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.74.0 | 20-12-2026 | Acrescentado ponteiro para decisions/0054. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.75.0 | 20-12-2026 | Acrescentado ponteiro para `ResultScreen.kt`. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.76.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0055. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
+| 0.77.0 | 22-12-2026 | Acrescentado ponteiro para decisions/0056 e `PendingReport.kt`; linha de decisions/0055 sem a pendência de código, já resolvida. Nenhum ponteiro novo pro achado e as pendências novas (`findings.md` e `tasks.md` já citados). | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -140,3 +140,24 @@ visual das telas acontecer (pendência que continua em aberto, ver
 [tasks.md](<../docs/tasks.md#em-aberto>)), o trabalho é só decidir
 como cada campo já definido aqui aparece na
 tela, nunca inventar campo novo por causa da aparência.
+
+**Nota de acompanhamento — 27-12-2026:**
+
+*Resumo simples:* o último item da lista de transições das
+Consequências acima ("início de tentativa → `Reference` seguido de
+`AwaitingAttempt`") não descreve mais a tela de jogo: a peça lida com
+a referência na tela já é a própria tentativa, sem passar antes por
+"aguardando tentativa". O que esta ADR decidiu — o conteúdo de cada
+situação da tela de jogo — não muda.
+
+*Detalhe técnico:*
+[decisions/0032](<0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+escrita depois desta ADR, fixa na decisão 6 que `Reference` e
+`AwaitingAttempt` não avançam por toque, só quando uma peça é lida.
+Com isso, a peça lida com `Reference` à mostra segue o mesmo caminho
+de `AwaitingAttempt` e leva direto ao resultado da tentativa
+(`AttemptAccepted`, `AttemptRejected`, `HintShown` ou
+`StudySuggestionShown`); `AwaitingAttempt` passa a vir depois do
+resultado de uma tentativa, quando a pessoa toca pra seguir (mesma
+ADR, decisões 1 e 2). Mecanismo em
+[architecture.md, Ligação com o núcleo do motor](<../docs/architecture.md#ligação-com-o-núcleo-do-motor>).

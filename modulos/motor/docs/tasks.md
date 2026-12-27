@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.91.0 |
-| Data | 22-12-2026 |
+| Versão | 0.92.0 |
+| Data | 27-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,20 +48,122 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Fazer a peça lida com a referência à mostra contar como
-      tentativa — hoje uma sessão real fica parada na referência.**
+- [ ] **Fazer a leitura por NFC chegar na sessão também sem a
+      permissão de Bluetooth — hoje recusar o Bluetooth desliga o NFC
+      junto.**
 
-      *Resumo simples:* toda sessão começa mostrando a referência, e
-      a decisão do gatilho de toque diz que ela avança quando uma peça
-      é lida. Hoje a leitura feita nesse momento é ignorada, e a tela
-      de referência não reage a toque: numa sessão real, nenhuma
-      tentativa chega a ser registrada.
+      *Resumo simples:* quem recusa a permissão de Bluetooth deveria
+      continuar jogando com a peça encostada direto no celular. Hoje,
+      sem essa permissão, nenhuma peça lida por NFC chega na sessão.
 
       *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>).
+      [findings.md](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>).
       O comportamento esperado já está decidido —
+      [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>),
+      Decisão, ponto 3 ("o caminho por NFC continua intacto") —; falta
+      escolher como separar as duas ligações, hoje juntas numa só
+      chamada
+      ([decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>),
+      Decisão, ponto 4) — escolha real entre alternativas, sem ADR
+      ainda.
+
+- [ ] **Decidir se a tela de referência mostra o botão "Pular peça" e
+      o aviso de conexão do leitor, agora que ela também recebe peça.**
+
+      *Resumo simples:* hoje os dois só aparecem na tela "aguardando
+      tentativa". Com a peça lida na referência passando a contar como
+      tentativa, a referência também vira um momento de espera por
+      peça — e nenhum documento decide se os dois aparecem ali.
+
+      *Detalhe técnico:* raciocínio completo, com os documentos que
+      pesam pros dois lados, em
+      [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>);
+      não repetido aqui. Escolha real entre alternativas (manter a
+      referência só com a imagem; ou mostrar os dois ali também, o que
+      pode mexer na forma de `SessionScreen.Reference` fixada em
+      [decisions/0022](<../decisions/0022-conteudo-do-estado-exposto-pelo-viewmodel.md>))
+      — sem ADR ainda. Num aparelho de verdade, com a referência na
+      tela e o NFC desligado, nenhum aviso aparece — achado em
+      [findings.md](<findings.md#2026-12-27-com-a-referencia-a-mostra-o-aviso-de-nfc-desligado-nao-aparece>).
+
+- [ ] **Decidir o que acontece com uma peça lida enquanto outra
+      situação da tela de jogo está à mostra (acerto, negativa, dica,
+      sugestão de estudo, resumo, mensagem de pulo).**
+
+      *Resumo simples:* hoje essa leitura é ignorada até a pessoa
+      tocar na tela ou num botão. Nenhum documento decide se ela
+      deveria contar como tentativa.
+
+      *Detalhe técnico:* raciocínio completo em
+      [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>);
+      não repetido aqui. Escolha real entre alternativas, sem ADR
+      ainda — pode exigir rever como essas situações avançam, hoje
+      fixado em
       [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
-      decisão 6 —; falta a implementação.
+      itens 1 a 3.
+
+- [ ] **Decidir se decisions/0032 (gatilho de toque da tela de jogo)
+      passa de "proposto" a "aceito".**
+
+      *Resumo simples:* a decisão que fixa como cada situação da tela
+      de jogo avança — toque em qualquer lugar, botão com nome, ou peça
+      lida — continua marcada como "proposta" desde 29-08-2026, embora
+      as telas já sigam ela e outros documentos a tratem como
+      decidida.
+
+      *Detalhe técnico:*
+      [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>)
+      segue com `Status: proposto`. O índice
+      ([decisions/README.md](<../decisions/README.md>)) a lista desde
+      30-08-2026, e o próprio histórico dele já deixou uma ADR
+      "proposta" fora da lista até a revisão dela ser confirmada (linha
+      0.7.0, ADR 0009). [architecture.md, Ligação com o núcleo do
+      motor](<architecture.md#ligação-com-o-núcleo-do-motor>) e o
+      [HANDOFF.md](<../../../HANDOFF.md>) da raiz a tratam como
+      decidida. Marcar a mudança de status é manutenção permitida numa
+      ADR (nota de topo do mesmo índice) — falta a decisão de quem
+      conduz o projeto.
+
+- [ ] **Corrigir o protótipo navegável, que também para na tela de
+      referência e pula a referência ao continuar pro próximo evento.**
+
+      *Resumo simples:* no protótipo clicável das telas, nenhuma peça
+      pode ser simulada com a referência à mostra — toda sessão nova
+      fica parada ali. E "Continuar", no fim de um evento, vai direto
+      pra espera, sem mostrar a referência do evento seguinte.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-27-prototipo-navegavel-tambem-para-na-referencia>).
+      O comportamento esperado é o mesmo do aplicativo —
+      [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+      decisão 6, e a referência do evento seguinte ao continuar (regra
+      citada no achado).
+
+- [ ] **Reservar espaço pra barra de status do aparelho em todas as
+      telas — num Android 16, o topo de cada tela fica por baixo do
+      relógio.**
+
+      *Resumo simples:* num celular de verdade, botões e textos do
+      topo das telas ("Sair", "Voltar", "Importar conteúdo", os
+      números do Resultado) aparecem por baixo da faixa do relógio e
+      da bateria — difíceis de ler e de tocar.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-27-no-android-16-o-topo-das-telas-fica-por-baixo-da-barra-de-status>).
+      Sem desenho ainda de como cada tela reserva esse espaço.
+
+- [ ] **Fazer textos e o ícone de pausar seguirem a cor do tema escuro
+      — hoje parte deles sai preta sobre fundo escuro.**
+
+      *Resumo simples:* no tema escuro do aparelho, "Pacote aceito", a
+      mensagem de peça errada, os números do Resultado e o ícone de
+      pausar ficam quase invisíveis.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-27-textos-e-icone-de-pausa-escuros-sobre-o-fundo-escuro>).
+      O contraste exigido já está decidido —
+      [decisions/0035](<../decisions/0035-sistema-visual-cor-tipografia-forma-contraste.md>),
+      ponto 6 —; falta a implementação.
 
 - [ ] **Decidir o que fazer quando o arquivo da sessão pausada ou o
       da cópia escondida do relatório estiver ilegível — hoje isso
@@ -485,6 +587,15 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Fazer a peça lida com a referência à mostra contar como
+      tentativa.** Ver
+      [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>)
+      e o achado de origem em
+      [findings.md](<findings.md#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>).
+      Sem escolha entre alternativas reais, por isso sem ADR — ver
+      [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>);
+      teste num aparelho de verdade em
+      [analysis.md](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>).
 - [x] **Escrever o código de `decisions/0055` (cópia automática e
       escondida do relatório mais recente, e a checagem no
       lançamento do aplicativo).** Resolvido — ver
@@ -1181,5 +1292,6 @@ como mudança de conteúdo real. -->
 | 0.89.0 | 20-12-2026 | Pendência do botão "Exportar"/janela de formato/aviso de saída resolvida — movida para Resolvidas. Pendência do teste instrumentado de sair/terminar sessão estreitada: só o caminho que desenha PDF de verdade continua sem teste automatizado. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.90.0 | 21-12-2026 | Pendência "Avaliar guardar uma cópia automática do relatório..." resolvida — movida para Resolvidas: cópia automática sim, tela de histórico não. Pendência nova acrescentada em seu lugar, só pra escrever o código. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.91.0 | 22-12-2026 | Pendência "Escrever o código de `decisions/0055`..." resolvida — movida para Resolvidas. Quatro pendências novas no topo de "Em aberto" (peça lida com a referência à mostra ignorada; arquivo guardado ilegível derruba a abertura do aplicativo; "Compartilhar" com formatos fixos; regra "erro é tentativa rejeitada" escrita duas vezes no núcleo). Pendência "Persistir a configuração da sessão..." ganha ponteiro pra forma já gravada pela cópia escondida. | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
+| 0.92.0 | 27-12-2026 | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa" movida para Resolvidas. Sete pendências novas no topo de "Em aberto": leitura por NFC sem a permissão de Bluetooth; botão "Pular peça" e aviso de conexão na tela de referência; peça lida com outra situação da tela de jogo à mostra; status "proposto" de decisions/0032; protótipo navegável parado na referência e sem referência ao continuar pro próximo evento; topo das telas por baixo da barra de status; textos e ícone de pausar escuros no tema escuro. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

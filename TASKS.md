@@ -16,13 +16,17 @@
       *Resumo simples:* as 17 telas do motor já estão escritas,
       testadas e encadeadas de verdade dentro do aplicativo, a tela
       de jogo já está ligada à lógica real de sessão, a leitura de
-      peça física (NFC ou Bluetooth) já chega nessa lógica, o
+      peça física (NFC ou Bluetooth) já chega nessa lógica — inclusive
+      com a imagem de referência na tela, no começo da sessão ou de
+      cada evento encadeado —, o
       aplicativo já pede a permissão de Bluetooth em tempo de execução
       quando precisa dela, e os botões de exportar/compartilhar da
       tela de Resultado já funcionam de verdade. Falta ainda fazer a
-      peça lida enquanto a imagem de referência do começo da sessão
-      está na tela contar como tentativa — hoje essa leitura é
-      ignorada, e uma sessão real fica parada ali —, além de alguns
+      leitura por NFC chegar na sessão quando a pessoa recusa a
+      permissão de Bluetooth — hoje recusar o Bluetooth desliga o NFC
+      junto —, corrigir dois problemas visuais vistos num aparelho de
+      verdade (o topo das telas fica por baixo da barra do relógio, e
+      parte dos textos sai escura sobre fundo escuro), além de alguns
       testes que exigem aparelho ou emulador de verdade.
 
       *Detalhe técnico:* ver

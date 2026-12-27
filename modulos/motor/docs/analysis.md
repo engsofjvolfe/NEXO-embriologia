@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.39.0 |
-| Data | 21-12-2026 |
+| Versão | 0.40.0 |
+| Data | 27-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -20,6 +20,30 @@
 > Cada entrada segue [a regra de escrita geral](../../README.md#como-escrever):
 > âncora explícita, campo `Levou a` com link pro achado gerado (ou
 > `ainda sem conclusão`), resumo simples, depois detalhe técnico.
+
+Convenção dos códigos citados aqui:
+- `RF-DIC` — [`2 - requisitos-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção 6.8.
+- `RF-PAU` — [`2 - requisitos-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção 6.12.
+- `RF-REG` — [`2 - requisitos-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção 6.13.
+- `RF-CFG` — [`2 - requisitos-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção 6.14.
+- `RNF-MOD` — [`2 - requisitos-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção 7.
+- `EI-INT` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.3.
+- `EI-VAL` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.4.
+- `EI-ERR` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.5.
+- `EI-PUL` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.6.
+- `EI-DIC` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.8.
+- `EI-SES` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seções 6.9 e 6.10.
+- `EI-ENC` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.11.
+- `EI-PAU` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.12.
+- `EI-REG` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.13.
+- `EI-NAV` — [`3 - especificacao-conceito-geral.md`](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>), seção 6.15.
+- `DA-ARM` — [`4 - projeto-arquitetonico.md`](<../../../docs/docs-VMODEL-visao-geral/4 - projeto-arquitetonico.md>), seção 6.3.
+- `DA-RET` — [`4 - projeto-arquitetonico.md`](<../../../docs/docs-VMODEL-visao-geral/4 - projeto-arquitetonico.md>), seção 6.6.
+- `DA-REG` — [`4 - projeto-arquitetonico.md`](<../../../docs/docs-VMODEL-visao-geral/4 - projeto-arquitetonico.md>), seção 6.7.
+- `DA-NAV` — [`4 - projeto-arquitetonico.md`](<../../../docs/docs-VMODEL-visao-geral/4 - projeto-arquitetonico.md>), seção 6.8.
+- `PD-LEI` — [`5 - projeto-detalhado.md`](<../../../docs/docs-VMODEL-visao-geral/5 - projeto-detalhado.md>), seção 6.1.
+- `PD-IMP` — [`5 - projeto-detalhado.md`](<../../../docs/docs-VMODEL-visao-geral/5 - projeto-detalhado.md>), seção 6.3.
+- `PD-NAV` — [`5 - projeto-detalhado.md`](<../../../docs/docs-VMODEL-visao-geral/5 - projeto-detalhado.md>), seção 6.4.
 
 ## Índice
 - [Investigações](#investigacoes)
@@ -1832,6 +1856,127 @@ com uma decisão já aceita deste mesmo módulo, mostrou que o tamanho real do q
 - Nenhuma mudança de código feita nesta investigação — decisão registrada em `decisions/0055`;
   escrever o código em si segue como pendência em `tasks.md`.
 
+### <a id="2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento"></a>2026-12-27 — Peça lida com a referência à mostra: pesquisa só em documento, antes de desenhar a correção
+
+**Levou a:** [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>),
+[findings.md#2026-12-27-prototipo-navegavel-tambem-para-na-referencia](<findings.md#2026-12-27-prototipo-navegavel-tambem-para-na-referencia>)
+e [tasks.md, Em aberto](<tasks.md#em-aberto>) (três pendências novas)
+
+*Resumo simples:* antes de desenhar como o aplicativo deve tratar uma peça lida enquanto a
+referência está na tela, a pergunta foi respondida só com documento — nunca com o código, cuja
+diferença em relação à regra já estava confirmada, por leitura de código, no
+[achado de 22-12-2026](<findings.md#2026-12-22-peca-lida-com-a-referencia-a-mostra-e-ignorada>).
+Os documentos aprovados já respondem: a peça lida nesse momento é uma tentativa de verdade, igual
+a uma peça lida com "aguardando tentativa" na tela. A mesma leitura revelou dois pontos vizinhos
+que nenhum documento fecha, e um protótipo parado no mesmo lugar que o aplicativo.
+
+*Detalhe técnico:*
+- Leitura completa, antes de qualquer conclusão: os cinco documentos da cascata aprovada,
+  `architecture.md`, `findings.md`, `pitfalls.md`, `tasks.md`, todas as ADRs do módulo
+  (`decisions/0001` a `0056`, mais o índice), `schemas/` e a pasta `design/` (`wireframe.md`,
+  `avaliacao-heuristica.md`, `prototipo-navegavel.html`/`.js`). Dois arquivos de código
+  (`SessionViewModel.kt`, `SessionUiState.kt`) chegaram a ser abertos antes de essa leitura
+  terminar — nada visto neles entrou em nenhuma conclusão abaixo, mesma régua já registrada na
+  investigação de [17-08-2026](<#2026-08-17-lacuna-na-forma-de-sessionstate-e-dos-tipos-de-content>):
+  o que conta é de onde a conclusão nasce, e cada uma abaixo nasce de um documento.
+- A peça lida com a referência à mostra é uma tentativa, nunca só um gesto que dispensa a
+  referência. [Documento de Conceito](<../../../docs/docs-VMODEL-visao-geral/1 - documento-de-conceito-geral.md>),
+  seção 5: a referência é mostrada "antes da primeira peça";
+  seção 11: ao seguir pro próximo evento de uma cadeia, "a peça seguinte já é aguardada", com a
+  última peça do evento anterior no papel de referência.
+  [Especificação](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>):
+  EI-VAL-01 (em todo momento
+  da sessão em curso "existe exatamente uma posição esperada"); EI-SES-03 ("a sessão começa
+  considerando a posição esperada igual ao ponto de início escolhido" — a posição esperada já existe
+  com a referência na tela); EI-ENC-02 ("passa a aguardar a peça da primeira posição do próximo
+  evento; a referência nesse momento segue EI-SES-04"); EI-VAL-02 ("ao receber uma peça, o motor
+  compara seu identificador ao identificador da posição esperada"); EI-INT-03 (cada peça "é tratada
+  como tentativa isolada, na ordem em que chegam").
+  [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
+  decisão 6: `Reference` e `AwaitingAttempt` "avançam quando uma peça física é lida".
+- Leitura considerada e descartada: a primeira peça lida só dispensaria a referência, levando a
+  "aguardando tentativa" sem contar como tentativa. Contraria EI-VAL-02 e EI-INT-03 (toda peça
+  recebida é comparada; cada uma é uma tentativa) — não é uma alternativa de desenho, é uma leitura
+  que o texto aprovado não permite; por isso, nenhuma ADR nova. É a sequência que
+  [decisions/0022](<../decisions/0022-conteudo-do-estado-exposto-pelo-viewmodel.md>), Consequências,
+  lista ("início de tentativa → `Reference` seguido de `AwaitingAttempt`"), escrita antes de
+  decisions/0032 fixar, na decisão 6, que as duas situações só avançam pela peça lida — ver a nota
+  de acompanhamento de 27-12-2026 naquela ADR.
+- A tentativa feita com a referência à mostra recomeça o relógio de ociosidade:
+  [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>), decisão 2, já fixa
+  que ele recomeça em toda chamada de `onPieceRead` que registra uma tentativa de verdade, sem
+  exceção por tela.
+- Nenhuma das duas telas avança por toque (decisions/0032, decisão 6). O achado de 22-12-2026
+  registra que a única passagem da referência pra "aguardando tentativa", no `SessionViewModel`, é
+  `onScreenAcknowledged` — o gatilho de toque livre que a mesma ADR (decisões 1 e 2) reserva pras
+  situações sem decisão real. O "como construir" em `architecture.md` segue a ADR, não esse caminho.
+- Dois pontos vizinhos sem decisão em nenhum documento, cada um com alternativas reais — viram
+  pendência própria em `tasks.md`, fora desta correção:
+  1. **Botão "Pular peça" e aviso de conexão do leitor na tela de referência.**
+     [design/wireframe.md, Tela de jogo — posição dos elementos comuns](<../design/wireframe.md#tela-de-jogo--posição-dos-elementos-comuns>)
+     põe os dois só em "aguardando tentativa" (o botão também em "sugestão de estudo"), seguindo
+     decisions/0032, itens 2 e 6 — mesma posição citada em
+     [architecture.md, Interface](<architecture.md#interface>). O aviso de rádio desligado também
+     só existe ali: o campo `disabledRadio` é de `AwaitingAttempt`
+     ([decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>)).
+     [design/avaliacao-heuristica.md](<../design/avaliacao-heuristica.md>) (heurística 1) justifica o
+     aviso de conexão ali por ser "o único momento em que a pessoa precisa saber se o leitor está
+     pronto para receber uma peça" — deixa de ser o único quando a referência também recebe peça. EI-PUL-01 deixa pular disponível "a
+     qualquer momento em que uma posição esteja em aberto", e com a referência na tela a posição
+     esperada já existe (EI-SES-03). Mostrar os dois ali pode mexer na forma de
+     `SessionScreen.Reference`, fixada em
+     [decisions/0022](<../decisions/0022-conteudo-do-estado-exposto-pelo-viewmodel.md>).
+  2. **Peça lida com outra situação da tela de jogo à mostra** (acerto, negativa, dica, sugestão
+     de estudo, resumo, mensagem de pulo). Pelo achado de 22-12-2026, o `SessionViewModel` descarta
+     toda leitura fora de "aguardando tentativa". decisions/0032 (itens 1 a 3) fixa como essas
+     situações avançam (toque ou botão), mas nenhum documento decide o que acontece com uma peça
+     lida enquanto elas estão à mostra; EI-INT-03 e EI-ERR-01 ("o motor não impõe limite de
+     tentativas nem tempo mínimo de espera entre uma tentativa e a seguinte") são o ponto de partida
+     dessa decisão.
+- O protótipo navegável para no mesmo lugar que o aplicativo — achado em
+  [findings.md](<findings.md#2026-12-27-prototipo-navegavel-tambem-para-na-referencia>), não
+  repetido aqui.
+
+### <a id="2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc"></a>2026-12-27 — Teste num aparelho de verdade e leitura do código que liga o NFC à sessão
+
+**Levou a:** [findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>),
+[findings.md#2026-12-27-no-android-16-o-topo-das-telas-fica-por-baixo-da-barra-de-status](<findings.md#2026-12-27-no-android-16-o-topo-das-telas-fica-por-baixo-da-barra-de-status>),
+[findings.md#2026-12-27-textos-e-icone-de-pausa-escuros-sobre-o-fundo-escuro](<findings.md#2026-12-27-textos-e-icone-de-pausa-escuros-sobre-o-fundo-escuro>)
+e [findings.md#2026-12-27-com-a-referencia-a-mostra-o-aviso-de-nfc-desligado-nao-aparece](<findings.md#2026-12-27-com-a-referencia-a-mostra-o-aviso-de-nfc-desligado-nao-aparece>)
+
+*Resumo simples:* com a suíte de testes automáticos passando, o aplicativo foi instalado num
+celular de verdade, e uma sessão real foi jogada com um cartão de aproximação no lugar da peça. A
+peça lida com a referência na tela contou como tentativa e chegou ao Resultado. O mesmo teste
+mostrou problemas de tela, e a falta de um aviso levou a ler o código que liga o NFC à sessão.
+
+*Detalhe técnico:*
+- Suíte: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug`, sem falha antes da
+  mudança e, depois dela, com `--rerun-tasks`
+  ([pitfalls.md](<pitfalls.md#2026-12-19-gradle-up-to-date-nao-confiavel-nesta-maquina>)),
+  `BUILD SUCCESSFUL`. Rodada contra o código de antes da mudança, `SessionViewModelTest.kt` teve
+  oito falhas, todas em testes que dependem dela — eles conferem o comportamento novo, não o que o
+  código já fazia.
+- Aparelho: Samsung Galaxy S21 FE (SM-G990E), Android 16, ligado pela depuração sem fio do Android
+  (`adb pair`, `adb connect`). O instalável de depuração foi copiado pro aparelho e instalado ali
+  mesmo (`pm install`) — a instalação direta (`adb install`) caía no meio da transferência. Um
+  pacote de conteúdo de teste foi importado pela tela Importar conteúdo ("Pacote aceito").
+- Sessão real: referência na tela, NFC desligado no aparelho, nenhum aviso. Com o NFC ligado à mão,
+  um cartão de aproximação encostado, cuja etiqueta não é a esperada, levou à negativa "Essa peça
+  não é a próxima da sequência."; tocar nela levou a "aguardando tentativa", com "Pular peça".
+  Saída confirmada; o Resultado mostrou "Erros: 1", "Pulos: 0", "Pausas: 0". Registro do aparelho
+  (`adb logcat`) sem nenhuma falha do aplicativo.
+- Capturas de tela tiradas do próprio aparelho (`adb exec-out screencap`) mostraram o topo das
+  telas por baixo da barra de status (tocar em "Sair" exigiu mais de uma tentativa) e textos
+  escuros no tema escuro.
+- A falta de aviso com o NFC desligado levou a ler `MotorApp.kt` e `MainActivity.kt`:
+  `onGameSessionActivated`, que grava em `MainActivity` os ouvintes de peça lida e de rádio, só é
+  chamado com a permissão de Bluetooth concedida — o caminho por NFC também depende dessa
+  permissão. A falta do aviso na referência vem de outro ponto: o aviso de rádio desligado só
+  existe em "aguardando tentativa"
+  ([decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>)).
+- Ao final, o aparelho ficou como antes: aplicativo desinstalado, pacote de teste apagado,
+  depuração sem fio desconectada.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1880,5 +2025,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.37.0 | 20-12-2026 | Acrescentada a investigação do novo mecanismo de exportar relatório sob demanda — primeira rodada de pesquisa descartada por partir de uma resposta já escolhida em vez do problema; segunda rodada, neutra, confirma mecanismo de escrita existente, área privada como alternativa adiada, recomendação de avisar (nunca travar) antes de sair sem exportar, e qual tela cobre as duas formas de a sessão terminar. | Resolução de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.38.0 | 20-12-2026 | Acrescentadas duas investigações: comparação com implementação paralela da mesma pendência numa branch diferente (padrão de interação da janela de formato adotado, lista de dado e aviso de saída mantidos); remoção de dois commits de configuração de ganchos, fora do escopo desta tarefa, do histórico desta branch. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.39.0 | 21-12-2026 | Acrescentada a releitura da lacuna deixada por `decisions/0054` contra `EI-REG-05`/`EI-REG-06` — texto de `EI-REG-06` lido no singular (reabrir a sessão mais recente, não histórico de várias), preocupação de privacidade já coberta por regra existente, mecanismo de guarda escondida já testado em `decisions/0046`, nenhuma pesquisa externa necessária. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
+| 0.40.0 | 27-12-2026 | Acrescentadas duas investigações: a pesquisa sobre a peça lida com a referência à mostra, feita a partir dos documentos aprovados — tentativa de verdade, nunca só um gesto que dispensa a referência; dois pontos vizinhos sem decisão viram pendência própria; protótipo navegável parado no mesmo ponto —; e o teste num aparelho de verdade, com a leitura do código que liga o NFC à sessão. Acrescentada a convenção dos códigos citados no documento. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

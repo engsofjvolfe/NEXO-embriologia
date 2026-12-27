@@ -30,7 +30,7 @@ import java.io.File
 
 /**
  * Prova a ligação entre leitura de peça, `session`, `content` e a tela (decisions/0020, 0022, 0023,
- * 0024, 0026, 0044) -- nunca as regras que já são testadas dentro de `core/session` em si. Forma
+ * 0024, 0026, 0032, 0044) -- nunca as regras que já são testadas dentro de `core/session` em si. Forma
  * exata de `SessionState`, dos tipos de `content` e do construtor de `SessionViewModel`:
  * decisions/0026 e decisions/0027. Ferramenta: kotlin-test-junit, sem Robolectric (decisions/0025,
  * ponto 3) -- nenhum tipo usado aqui depende de classe do Android.
@@ -87,10 +87,20 @@ class SessionViewModelTest {
         )
     }
 
-    private fun sampleConfiguration(idleThresholdMillis: Long = 60_000L): SessionConfiguration =
+    // Peça errada dos testes: etiqueta de verdade do conteúdo de exemplo (Evento 2, posição 1), no
+    // formato do contrato (concept.md, tag_id) -- nunca a esperada em nenhuma posição do Evento 1,
+    // onde acontecem todos os erros destes testes; EI-VAL-03: qualquer peça que não seja a esperada
+    // recebe o mesmo tratamento.
+    private val wrongPieceTagId = "CC"
+
+    // Limiar curto, só pros testes do relógio de ociosidade -- numa sessão real, ele vem da
+    // configuração de cada sessão (EI-PAU-06), sem valor padrão do motor.
+    private val idleThresholdMillis = 5_000L
+
+    private fun sampleConfiguration(idleThresholdMillis: Long = 60_000L, startingPosition: Int = 1): SessionConfiguration =
         SessionConfiguration(
             eventNames = listOf("Evento 1", "Evento 2"),
-            startingPosition = 1,
+            startingPosition = startingPosition,
             idleThresholdMillis = idleThresholdMillis,
             events = listOf(
                 EventConfiguration(eventName = "Evento 1", skipEnabled = true, hintThreshold = 3, studyThreshold = 5),
@@ -98,10 +108,10 @@ class SessionViewModelTest {
             ),
         )
 
-    private fun sampleInitialState(): SessionState =
+    private fun sampleInitialState(expectedPosition: Int = 1): SessionState =
         SessionState(
             expectedEventName = "Evento 1",
-            expectedPosition = 1,
+            expectedPosition = expectedPosition,
             paused = false,
             log = emptyList(),
         )
@@ -109,12 +119,13 @@ class SessionViewModelTest {
     private fun newViewModel(
         content: ContentInstance = sampleContent(),
         configuration: SessionConfiguration = sampleConfiguration(),
+        initialState: SessionState = sampleInitialState(),
         stateFile: File = tempStateFile(),
         now: () -> Long = System::currentTimeMillis,
     ): SessionViewModel = SessionViewModel(
         instance = content,
         configuration = configuration,
-        initialState = sampleInitialState(),
+        initialState = initialState,
         pausedStateFile = stateFile,
         now = now,
     )
@@ -127,6 +138,14 @@ class SessionViewModelTest {
         return checkNotNull(report)
     }
 
+    // Caminho real até "aguardando tentativa": a sessão começa na referência, que só avança pela
+    // peça lida (decisions/0032, decisão 6) -- uma peça errada vira negativa, e tocar na negativa
+    // leva a "aguardando tentativa" (mesma ADR, decisão 1), ainda na posição 1.
+    private fun reachAwaitingAttempt(viewModel: SessionViewModel) {
+        viewModel.onPieceRead(wrongPieceTagId)
+        viewModel.onScreenAcknowledged()
+    }
+
     @Test
     fun `estado inicial mostra a referencia antes da primeira tentativa -- EI-SES-04`() {
         val viewModel = newViewModel()
@@ -137,19 +156,97 @@ class SessionViewModelTest {
         assertFalse(viewModel.uiState.value.exitConfirmationRequested)
     }
 
+    // decisions/0032, decisão 6: a referência e "aguardando tentativa" só avançam pela peça lida --
+    // o toque livre das situações sem decisão real (mesma ADR, decisões 1 e 2) não vale pra elas.
     @Test
-    fun `reconhecer a tela de referencia avanca para aguardando tentativa -- EI-RET-01`() {
+    fun `tocar com a referencia a mostra nao avanca -- decisions0032 decisao 6`() {
         val viewModel = newViewModel()
+        val reference = viewModel.uiState.value.screen
+        assertIs<SessionScreen.Reference>(reference)
 
         viewModel.onScreenAcknowledged()
 
-        assertIs<SessionScreen.AwaitingAttempt>(viewModel.uiState.value.screen)
+        assertEquals(reference, viewModel.uiState.value.screen)
+    }
+
+    @Test
+    fun `tocar com aguardando tentativa a mostra nao avanca -- decisions0032 decisao 6`() {
+        val viewModel = newViewModel()
+        reachAwaitingAttempt(viewModel)
+        val awaiting = assertIs<SessionScreen.AwaitingAttempt>(viewModel.uiState.value.screen)
+
+        viewModel.onScreenAcknowledged()
+
+        assertEquals(awaiting, viewModel.uiState.value.screen)
+    }
+
+    @Test
+    fun `peca correta lida com a referencia a mostra vira confirmacao de acerto -- decisions0032 decisao 6, EI-VAL-02`() {
+        val viewModel = newViewModel()
+
+        viewModel.onPieceRead("AA")
+
+        val screen = viewModel.uiState.value.screen
+        assertIs<SessionScreen.AttemptAccepted>(screen)
+        assertEquals("confirma 1a", screen.confirmationText)
+    }
+
+    // Mesmo caminho de "aguardando tentativa" (architecture.md, "Ligação com o núcleo do motor"): a
+    // peça errada lida com a referência à mostra é a primeira tentativa da posição.
+    @Test
+    fun `peca errada lida com a referencia a mostra vira negativa e fica no registro -- decisions0032 decisao 6, EI-VAL-02, EI-REG-01`() {
+        val viewModel = newViewModel()
+
+        viewModel.onPieceRead(wrongPieceTagId)
+
+        assertIs<SessionScreen.AttemptRejected>(viewModel.uiState.value.screen)
+        val attempt = assertIs<SessionEvent.AttemptRejected>(reportDeliveredOnExit(viewModel).log.single())
+        assertEquals("Evento 1", attempt.eventName)
+        assertEquals(1, attempt.position)
+    }
+
+    // EI-ENC-02: ao continuar, a referência do próximo evento da cadeia é a última peça preenchida
+    // do anterior (EI-SES-04, caso 3) e já aguarda a peça da primeira posição dele.
+    @Test
+    fun `referencia do proximo evento da cadeia mostra a ultima peca preenchida do anterior e recebe a peca da primeira posicao dele -- EI-ENC-02, EI-SES-04 caso 3, decisions0032 decisao 6`() {
+        val viewModel = newViewModel()
+        viewModel.onPieceRead("AA") // referência: acerta a posição 1 do Evento 1 -> AttemptAccepted
+        viewModel.onScreenAcknowledged() // -> AwaitingAttempt
+        viewModel.onPieceRead("BB") // acerta a última posição do Evento 1 -> AttemptAccepted
+        viewModel.onScreenAcknowledged() // evento completo, sem perda -> EventSummary
+        viewModel.onContinueRequested() // -> referência do Evento 2
+        val reference = assertIs<SessionScreen.Reference>(viewModel.uiState.value.screen)
+        assertEquals("frame-1b.png", reference.referenceImage)
+        assertEquals("Evento 2", viewModel.currentEventName())
+
+        viewModel.onPieceRead("CC")
+
+        val screen = viewModel.uiState.value.screen
+        assertIs<SessionScreen.AttemptAccepted>(screen)
+        assertEquals("confirma 2a", screen.confirmationText)
+    }
+
+    // EI-SES-03 e EI-SES-04, caso 1: começando na posição 2, a referência é o fotograma da posição 1,
+    // e a posição esperada já é a 2 com a referência à mostra.
+    @Test
+    fun `sessao que comeca na posicao 2 mostra o fotograma anterior e aceita a peca da posicao 2 lida com a referencia a mostra -- EI-SES-03, EI-SES-04 caso 1`() {
+        val viewModel = newViewModel(
+            configuration = sampleConfiguration(startingPosition = 2),
+            initialState = sampleInitialState(expectedPosition = 2),
+        )
+        val reference = assertIs<SessionScreen.Reference>(viewModel.uiState.value.screen)
+        assertEquals("frame-1a.png", reference.referenceImage)
+
+        viewModel.onPieceRead("BB")
+
+        val screen = assertIs<SessionScreen.AttemptAccepted>(viewModel.uiState.value.screen)
+        assertEquals("confirma 1b", screen.confirmationText)
     }
 
     @Test
     fun `peca correta repassada pelo tag_id esperado vira confirmacao de acerto -- EI-VAL-02`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onPieceRead("AA")
 
@@ -161,9 +258,9 @@ class SessionViewModelTest {
     @Test
     fun `peca que nao corresponde a posicao esperada vira negativa -- EI-VAL-01, EI-RET-02`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
-        viewModel.onPieceRead("ZZ")
+        viewModel.onPieceRead(wrongPieceTagId)
 
         assertIs<SessionScreen.AttemptRejected>(viewModel.uiState.value.screen)
     }
@@ -171,7 +268,7 @@ class SessionViewModelTest {
     @Test
     fun `mudanca de estado de conexao chega ate a tela sem alterar a tela de jogo -- pacote connectivity`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onConnectionStateChanged(ConnectionState.CONNECTED)
 
@@ -183,7 +280,7 @@ class SessionViewModelTest {
     @Test
     fun `NFC desligado chega ate a tela quando nao ha acessorio Bluetooth em jogo -- decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onRadioStateChanged(Radio.NFC, false)
 
@@ -195,7 +292,7 @@ class SessionViewModelTest {
     @Test
     fun `Bluetooth desligado substitui o indicador de conexao quando ha acessorio em jogo -- decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
         viewModel.onConnectionStateChanged(ConnectionState.CONNECTED)
 
         viewModel.onRadioStateChanged(Radio.BLUETOOTH, false)
@@ -209,7 +306,7 @@ class SessionViewModelTest {
     @Test
     fun `Bluetooth desligado sozinho, sem acessorio em jogo, nao gera aviso -- NFC e o caminho em uso, decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onRadioStateChanged(Radio.BLUETOOTH, false)
 
@@ -221,7 +318,7 @@ class SessionViewModelTest {
     @Test
     fun `NFC desligado sozinho, com acessorio em jogo, nao gera aviso -- Bluetooth e o caminho em uso, decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
         viewModel.onConnectionStateChanged(ConnectionState.CONNECTED)
 
         viewModel.onRadioStateChanged(Radio.NFC, false)
@@ -234,7 +331,7 @@ class SessionViewModelTest {
     @Test
     fun `os dois radios desligados com acessorio em jogo prioriza o aviso de Bluetooth -- decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
         viewModel.onConnectionStateChanged(ConnectionState.SCANNING)
 
         viewModel.onRadioStateChanged(Radio.NFC, false)
@@ -248,7 +345,7 @@ class SessionViewModelTest {
     @Test
     fun `os dois radios desligados sem acessorio em jogo prioriza o aviso de NFC -- decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onRadioStateChanged(Radio.BLUETOOTH, false)
         viewModel.onRadioStateChanged(Radio.NFC, false)
@@ -261,7 +358,7 @@ class SessionViewModelTest {
     @Test
     fun `religar o radio limpa o aviso -- decisions0044`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
         viewModel.onRadioStateChanged(Radio.NFC, false)
 
         viewModel.onRadioStateChanged(Radio.NFC, true)
@@ -274,7 +371,7 @@ class SessionViewModelTest {
     @Test
     fun `pedido de saida sinaliza confirmacao sem trocar a tela em jogo -- EI-PAU-03`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         viewModel.onExitRequested()
 
@@ -312,7 +409,6 @@ class SessionViewModelTest {
     @Test
     fun `ociosidade alem do limiar configurado guarda o estado em disco -- EI-PAU-01, EI-PAU-06, decisions0024`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
-        val idleThresholdMillis = 5_000L
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
 
         dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
@@ -327,9 +423,8 @@ class SessionViewModelTest {
     @Test
     fun `tentativa nova reinicia o relogio de ociosidade -- EI-PAU-06`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
-        val idleThresholdMillis = 5_000L
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
-        viewModel.onScreenAcknowledged()
+        reachAwaitingAttempt(viewModel)
 
         dispatcher.scheduler.advanceTimeBy(idleThresholdMillis - 1)
         viewModel.onPieceRead("AA")
@@ -339,11 +434,25 @@ class SessionViewModelTest {
         assertNull(loadSessionState(stateFile), "uma tentativa recente nao pode deixar a sessao cair em ociosidade")
     }
 
+    // decisions/0024, decisão 2: o relógio recomeça em toda tentativa registrada -- inclusive a
+    // feita com a referência à mostra, a primeira da sessão.
+    @Test
+    fun `peca lida com a referencia a mostra reinicia o relogio de ociosidade -- decisions0024 decisao 2`() = runTest(dispatcher) {
+        val stateFile = tempStateFile()
+        val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
+
+        dispatcher.scheduler.advanceTimeBy(idleThresholdMillis - 1)
+        viewModel.onPieceRead("AA")
+        dispatcher.scheduler.advanceTimeBy(idleThresholdMillis - 1)
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(loadSessionState(stateFile), "a tentativa feita com a referencia a mostra nao pode deixar a sessao cair em ociosidade")
+    }
+
     @Test
     fun `pedido de pausa manual guarda o estado em disco imediatamente -- EI-PAU-01, Documento de Conceito seção 12`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
         val viewModel = newViewModel(stateFile = stateFile)
-        viewModel.onScreenAcknowledged()
 
         viewModel.onPauseRequested()
 
@@ -362,8 +471,7 @@ class SessionViewModelTest {
 
         assertEquals("Evento 1", viewModel.currentEventName())
 
-        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
-        viewModel.onPieceRead("AA") // acerta posição 1 -> AttemptAccepted
+        viewModel.onPieceRead("AA") // referência: acerta a posição 1 -> AttemptAccepted
         viewModel.onScreenAcknowledged() // -> AwaitingAttempt
         viewModel.onPieceRead("BB") // acerta a última posição do Evento 1 -> AttemptAccepted
         viewModel.onScreenAcknowledged() // evento completo, sem perda -> EventSummary
@@ -378,11 +486,10 @@ class SessionViewModelTest {
     @Test
     fun `o registro entregue na saida carrega cada erro, pulo e pausa da sessao -- EI-ERR-02, EI-REG-01, EI-PAU-01`() {
         val viewModel = newViewModel()
-        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
 
-        viewModel.onPieceRead("ZZ") // erro 1 -> AttemptRejected
+        viewModel.onPieceRead(wrongPieceTagId) // referência: erro 1 -> AttemptRejected
         viewModel.onScreenAcknowledged() // -> AwaitingAttempt
-        viewModel.onPieceRead("ZZ") // erro 2 -> AttemptRejected
+        viewModel.onPieceRead(wrongPieceTagId) // erro 2 -> AttemptRejected
         viewModel.onScreenAcknowledged() // -> AwaitingAttempt
         viewModel.onPieceRead("AA") // acerta posição 1 -> AttemptAccepted
         viewModel.onScreenAcknowledged() // -> AwaitingAttempt
@@ -404,9 +511,7 @@ class SessionViewModelTest {
 
     @Test
     fun `a ociosidade fica no registro entregue na saida, distinta da pausa manual -- EI-PAU-01`() = runTest(dispatcher) {
-        val idleThresholdMillis = 5_000L
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis))
-        viewModel.onScreenAcknowledged()
 
         dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
         dispatcher.scheduler.runCurrent()
@@ -422,9 +527,7 @@ class SessionViewModelTest {
     @Test
     fun `pausa manual cancela o relogio de ociosidade -- decisions0024, ponto 4`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
-        val idleThresholdMillis = 5_000L
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
-        viewModel.onScreenAcknowledged()
 
         viewModel.onPauseRequested()
         dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
@@ -448,8 +551,7 @@ class SessionViewModelTest {
         val configuration = sampleConfiguration()
         val horarios = ArrayDeque(listOf(1_111L, 2_222L))
         val viewModel = newViewModel(content = content, configuration = configuration, now = { horarios.removeFirst() })
-        viewModel.onScreenAcknowledged() // Reference -> AwaitingAttempt
-        viewModel.onPieceRead("ZZ") // erro na posição 1 do Evento 1 -> AttemptRejected
+        viewModel.onPieceRead(wrongPieceTagId) // referência: erro na posição 1 do Evento 1 -> AttemptRejected
         viewModel.onScreenAcknowledged() // -> AwaitingAttempt
         viewModel.onPieceRead("AA") // acerta a posição 1 do Evento 1 -> AttemptAccepted
 

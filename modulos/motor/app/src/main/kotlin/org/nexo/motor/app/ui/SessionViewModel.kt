@@ -63,8 +63,17 @@ class SessionViewModel(
         scheduleIdleTimeout()
     }
 
+    // decisions/0032, decisão 6: Reference e AwaitingAttempt esperam uma peça -- a lida com
+    // qualquer uma das duas à mostra é tentativa, pelo mesmo caminho (architecture.md, "Ligação
+    // com o núcleo do motor"). Com as demais situações à mostra, a leitura é ignorada -- o que
+    // fazer com ela ainda não foi decidido (tasks.md).
     override fun onPieceRead(tagId: String) {
-        if (_uiState.value.screen !is SessionScreen.AwaitingAttempt) return
+        when (_uiState.value.screen) {
+            is SessionScreen.Reference, is SessionScreen.AwaitingAttempt -> Unit
+            is SessionScreen.AttemptAccepted, is SessionScreen.AttemptRejected, is SessionScreen.HintShown,
+            is SessionScreen.StudySuggestionShown, is SessionScreen.EventSummary,
+            is SessionScreen.SkipMessageShown -> return
+        }
         val event = contentEvent(sessionState.expectedEventName)
         val expectedFrame = event.frames[sessionState.expectedPosition - 1]
         val accepted = tagId == expectedFrame.tagId
@@ -116,12 +125,14 @@ class SessionViewModel(
 
     fun onScreenAcknowledged() {
         val next = when (_uiState.value.screen) {
-            is SessionScreen.Reference -> awaitingAttemptScreen()
             is SessionScreen.AttemptAccepted -> resolveAfterAdvance()
             is SessionScreen.AttemptRejected,
             is SessionScreen.HintShown,
             is SessionScreen.StudySuggestionShown -> awaitingAttemptScreen()
-            is SessionScreen.AwaitingAttempt, is SessionScreen.EventSummary, is SessionScreen.SkipMessageShown -> return
+            // decisions/0032, decisão 6: Reference e AwaitingAttempt nunca avançam por toque, só
+            // pela peça lida (onPieceRead).
+            is SessionScreen.Reference, is SessionScreen.AwaitingAttempt,
+            is SessionScreen.EventSummary, is SessionScreen.SkipMessageShown -> return
         }
         setScreen(next)
     }

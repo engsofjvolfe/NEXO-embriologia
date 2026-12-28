@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.92.0 |
-| Data | 27-12-2026 |
+| Versão | 0.93.0 |
+| Data | 28-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -48,24 +48,74 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Fazer a leitura por NFC chegar na sessão também sem a
-      permissão de Bluetooth — hoje recusar o Bluetooth desliga o NFC
-      junto.**
+- [ ] **Decidir quando a leitura de peça deixa de chegar à sessão
+      pausada — hoje a peça lida com a tela de Sessão pausada à mostra
+      ainda conta como tentativa.**
 
-      *Resumo simples:* quem recusa a permissão de Bluetooth deveria
-      continuar jogando com a peça encostada direto no celular. Hoje,
-      sem essa permissão, nenhuma peça lida por NFC chega na sessão.
+      *Resumo simples:* depois de pausar, uma peça encostada no celular
+      ainda conta como tentativa da sessão pausada, e recomeça o relógio
+      de ociosidade dela.
+
+      *Detalhe técnico:* achado completo, com as alternativas já
+      levantadas, em
+      [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>).
+      Escolha real entre alternativas — sem ADR ainda.
+
+- [ ] **Decidir o que a tela mostra quando o tempo de ociosidade
+      vence — hoje a tela de jogo continua igual, e a peça seguinte
+      conta como tentativa.**
+
+      *Resumo simples:* vencido o tempo sem tentativa escolhido pra
+      sessão, ela é marcada como pausada, mas nada muda na tela: a
+      pessoa não fica sabendo, e a próxima peça encostada segue a
+      sessão sem passar por "Retomar". Pausar pelo botão leva à tela
+      de Sessão pausada.
+
+      *Detalhe técnico:* achado completo, visto também num celular de
+      verdade, em
+      [findings.md](<findings.md#2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo>).
+      A peça contar como tentativa com a sessão pausada vem da mesma
+      causa da pendência acima. Escolha real entre alternativas — sem
+      ADR ainda.
+
+- [ ] **Fazer "Sair da sessão", na tela de Sessão pausada, pedir
+      confirmação e gerar o relatório, como a saída pela tela de jogo.**
+
+      *Resumo simples:* pela tela de Sessão pausada, sair apaga a
+      sessão direto, sem perguntar e sem relatório — pela tela de jogo,
+      a mesma saída pede confirmação e mostra o Resultado.
+
+      *Detalhe técnico:* achado completo, com as regras da
+      Especificação e do Projeto Arquitetônico que essa saída deixa de
+      cumprir, em
+      [findings.md](<findings.md#2026-12-28-sair-da-sessao-na-sessao-pausada-nao-pede-confirmacao-nem-gera-o-relatorio>).
+      Falta o desenho de como essa saída chega lá — com a sessão lida
+      do arquivo, o relatório depende da mesma falta da pendência
+      "Persistir a configuração da sessão...", abaixo.
+
+- [ ] **Decidir como a sessão sobrevive à tela recriada (girar o
+      aparelho, trocar o tema) — hoje ela se perde, e o relógio de
+      ociosidade dela continua correndo.**
+
+      *Resumo simples:* girar o celular no meio de uma sessão leva o
+      aplicativo de volta à tela inicial, e a sessão perdida ainda pode
+      reaparecer depois como "Sessão pausada", sem a pessoa ter pausado.
 
       *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>).
-      O comportamento esperado já está decidido —
-      [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>),
-      Decisão, ponto 3 ("o caminho por NFC continua intacto") —; falta
-      escolher como separar as duas ligações, hoje juntas numa só
-      chamada
-      ([decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>),
-      Decisão, ponto 4) — escolha real entre alternativas, sem ADR
-      ainda.
+      [findings.md](<findings.md#2026-12-28-girar-o-aparelho-no-meio-de-uma-sessao-perde-a-sessao>).
+      Escolha real entre alternativas — sem ADR ainda.
+
+- [ ] **Decidir onde a peça lida passa pra linha principal do
+      aplicativo, antes de chegar à sessão.**
+
+      *Resumo simples:* a peça lida por NFC chega por uma linha de
+      execução diferente da dos botões e muda o estado da sessão sem
+      proteção; uma coincidência de milésimos de segundo pode apagar um
+      registro.
+
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-28-a-peca-lida-por-nfc-chega-a-sessao-fora-da-linha-principal-do-aplicativo>).
+      Escolha real entre alternativas — sem ADR ainda.
 
 - [ ] **Decidir se a tela de referência mostra o botão "Pular peça" e
       o aviso de conexão do leitor, agora que ela também recebe peça.**
@@ -587,6 +637,24 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Fazer a leitura por NFC chegar na sessão também sem a
+      permissão de Bluetooth.** Resolvido — ver
+      [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>)
+      e o achado de origem em
+      [findings.md](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>);
+      forma do teste com a `MainActivity` de verdade em
+      [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>).
+      Ver também
+      [findings.md, pedido de permissão interrompido](<findings.md#2026-12-27-pedido-de-permissao-de-bluetooth-interrompido-contava-como-concedido>)
+      e
+      [findings.md, saída e fim da sessão](<findings.md#2026-12-28-depois-de-sair-ou-de-terminar-a-sessao-continuava-recebendo-a-peca-lida>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug --rerun-tasks`, `BUILD SUCCESSFUL`; e num
+      celular de verdade (Android 16), com a permissão de Bluetooth
+      recusada: a peça encostada chegou à sessão e contou como
+      tentativa; a leitura voltou sozinha depois do pedido de permissão
+      e depois de a tela apagar e acender de novo; depois da saída, a
+      peça lida não chegou mais à sessão.
 - [x] **Fazer a peça lida com a referência à mostra contar como
       tentativa.** Ver
       [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>)
@@ -1293,5 +1361,6 @@ como mudança de conteúdo real. -->
 | 0.90.0 | 21-12-2026 | Pendência "Avaliar guardar uma cópia automática do relatório..." resolvida — movida para Resolvidas: cópia automática sim, tela de histórico não. Pendência nova acrescentada em seu lugar, só pra escrever o código. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.91.0 | 22-12-2026 | Pendência "Escrever o código de `decisions/0055`..." resolvida — movida para Resolvidas. Quatro pendências novas no topo de "Em aberto" (peça lida com a referência à mostra ignorada; arquivo guardado ilegível derruba a abertura do aplicativo; "Compartilhar" com formatos fixos; regra "erro é tentativa rejeitada" escrita duas vezes no núcleo). Pendência "Persistir a configuração da sessão..." ganha ponteiro pra forma já gravada pela cópia escondida. | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.92.0 | 27-12-2026 | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa" movida para Resolvidas. Sete pendências novas no topo de "Em aberto": leitura por NFC sem a permissão de Bluetooth; botão "Pular peça" e aviso de conexão na tela de referência; peça lida com outra situação da tela de jogo à mostra; status "proposto" de decisions/0032; protótipo navegável parado na referência e sem referência ao continuar pro próximo evento; topo das telas por baixo da barra de status; textos e ícone de pausar escuros no tema escuro. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
+| 0.93.0 | 28-12-2026 | Pendência "Fazer a leitura por NFC chegar na sessão também sem a permissão de Bluetooth" resolvida — movida para Resolvidas, com ponteiro pras duas ADRs e pros dois achados ligados a ela, e com o teste num celular de verdade. Cinco pendências novas no topo de "Em aberto": sessão pausada recebendo a peça lida; tempo de ociosidade vencido sem mudar a tela de jogo; "Sair da sessão", na tela de Sessão pausada, sem confirmação nem relatório; sessão perdida ao recriar a tela; linha de execução da peça lida. | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

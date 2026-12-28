@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.25.0 |
-| Data | 27-12-2026 |
+| Versão | 0.26.0 |
+| Data | 28-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -882,6 +882,229 @@ existe na tela "aguardando tentativa" — e a referência também espera uma pe�
 - Sem correção nesta tarefa — parte da pendência sobre o botão "Pular peça" e o aviso de conexão
   na tela de referência, em [tasks.md](<tasks.md#em-aberto>).
 
+### <a id="2026-12-27-pedido-de-permissao-de-bluetooth-interrompido-contava-como-concedido"></a>2026-12-27 — Pedido de permissão de Bluetooth interrompido contava como concedido
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* quando o pedido de permissão de Bluetooth é interrompido antes de a pessoa
+responder, o sistema devolve uma resposta vazia. O aplicativo lia essa resposta vazia como "tudo
+concedido" e ligava o acessório por Bluetooth mesmo sem permissão nenhuma.
+
+*Detalhe técnico:*
+- `MotorApp.kt`, retorno do pedido (`bluetoothPermissionLauncher`, contrato
+  `RequestMultiplePermissions`), como escrito desde a implementação de
+  [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>):
+  `results.values.all { it }`.
+- Pedido interrompido chega com as duas listas vazias, a tratar como cancelamento; o contrato
+  `RequestMultiplePermissions` monta o mapa juntando as duas listas, então listas vazias dão mapa
+  vazio; e `all`, sobre um mapa vazio, devolve verdadeiro. Uma fonte oficial pra cada um dos três
+  pontos, lida em
+  [analysis.md](<analysis.md#2026-12-27-implementacao-de-decisions-0057>).
+- decisions/0053, Decisão, ponto 3 (o acessório liga só com a permissão concedida), e
+  [decisions/0018](<../decisions/0018-estrategia-de-permissao-de-bluetooth-e-nfc.md>),
+  Consequências (o `BleAccessoryService` só inicia depois da permissão concedida): ligar o
+  acessório nesse caso contraria as duas.
+- Como o retorno do pedido decide se o acessório liga:
+  [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>).
+
+### <a id="2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao"></a>2026-12-27 — Com a sessão pausada, a peça lida continua chegando à sessão
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* depois de pausar, a sessão continua guardada na memória do aplicativo, pra
+"Retomar" seguir dali — e a leitura de peça continua ligada a ela. Uma peça encostada com a tela
+de Sessão pausada à mostra vira tentativa da sessão já pausada.
+
+*Detalhe técnico:*
+- `MotorApp.kt`: as duas ligações de leitura seguem `DisposableEffect(activeSession)`
+  ([decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), ponto
+  3; [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>)).
+  Pausar (`onPauseRequested`) leva à Sessão pausada sem mexer em `activeSession` — "Retomar" volta
+  pra mesma sessão, ainda em memória (teste `decisions0056` de `MotorAppTest.kt`).
+- `SessionViewModel.onPieceRead` aceita a peça sempre que a situação guardada da tela de jogo é
+  `Reference` ou `AwaitingAttempt`, sem olhar se a sessão está pausada; `onPauseRequested` não troca
+  essa situação. `recordAttempt` (`core/session/SessionTransitions.kt`) também não olha
+  `SessionState.paused`.
+- Cada tentativa recomeça o relógio de ociosidade (`scheduleIdleTimeout`), que `onPauseRequested`
+  tinha cancelado.
+- Diverge de EI-VAL-01 (a posição esperada é a de "uma sessão em curso") e EI-PAU-01 (a pausa marca
+  a sessão como pausada) —
+  [Especificação](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>),
+  seções 6.4 e 6.12.
+- Com a permissão de Bluetooth concedida, as duas leituras já seguiam a mesma `activeSession` desde
+  decisions/0052; com a leitura por NFC ligada sem depender dessa permissão (decisions/0057), vale
+  também sem ela. Leitura de código que levou a este achado em
+  [analysis.md](<analysis.md#2026-12-27-implementacao-de-decisions-0057>).
+- Decidir quando a leitura deixa de chegar à sessão pausada (desfazer as duas ligações ao pausar e
+  refazê-las ao retomar; o próprio `SessionViewModel` recusando a peça com a sessão pausada) é
+  escolha real entre alternativas — pendência em [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
+- As saídas da sessão (sair, terminar, "Sair da sessão") têm regra própria, em decisions/0052,
+  ponto 3 — ver o achado de
+  [28-12-2026](<#2026-12-28-depois-de-sair-ou-de-terminar-a-sessao-continuava-recebendo-a-peca-lida>).
+
+### <a id="2026-12-28-depois-de-sair-ou-de-terminar-a-sessao-continuava-recebendo-a-peca-lida"></a>2026-12-28 — Depois de sair ou de terminar, a sessão continuava recebendo a peça lida
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* a leitura de peça deveria se soltar de uma sessão assim que ela termina — ao
+confirmar a saída, ao chegar ao fim, ou ao escolher "Sair da sessão" na tela de Sessão pausada. No
+código, ela só se soltava no "Voltar à navegação" do Resultado: no próprio Resultado, e na
+Navegação depois de "Sair da sessão", uma peça encostada ainda virava tentativa da sessão
+encerrada. Com o tempo de ociosidade preenchido, a sessão encerrada podia voltar a aparecer como
+pausada na abertura seguinte do aplicativo.
+
+*Detalhe técnico:*
+- [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), Decisão,
+  ponto 3: o `DisposableEffect(activeSession)` desfaz a ligação "cobrindo, de uma vez só, toda
+  troca de sessão e toda saída da tela de jogo (sair, terminar sem próximo evento, voltar à
+  Navegação)".
+- `MotorApp.kt`, como escrito desde a implementação de decisions/0052: `activeSession` só voltava a
+  `null` no "Voltar à navegação" do Resultado; `finishSessionAndShowResult` (saída confirmada e fim
+  sem próximo evento) e o "Sair da sessão" da Sessão pausada (`deleteSessionState`) não mexiam
+  nela.
+- `SessionViewModel.onExitConfirmed` cancela o relógio de ociosidade e apaga o arquivo da sessão
+  pausada, mas não troca a situação guardada da tela de jogo: com `Reference` ou `AwaitingAttempt`
+  guardada, a peça lida depois disso ainda passava por `onPieceRead`, que registra a tentativa e
+  recomeça o relógio. Vencido o prazo, `goIdle` regravava o arquivo que a saída tinha apagado, e a
+  abertura seguinte mostrava a Sessão pausada de uma sessão já encerrada, antes da cópia escondida
+  do relatório (`launchScreenFor`).
+- Com a permissão de Bluetooth concedida, isso valia desde decisions/0052; com ela recusada, a
+  leitura por NFC nem chegava a ligar à sessão
+  ([achado de 27-12-2026](<#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>)).
+  Leitura de código que levou a este achado em
+  [analysis.md](<analysis.md#2026-12-28-codigo-anterior-a-decisions-0057-saidas-da-sessao-e-pontos-vizinhos>).
+- Como cada saída encerra a sessão em memória:
+  [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>).
+
+### <a id="2026-12-28-a-peca-lida-por-nfc-chega-a-sessao-fora-da-linha-principal-do-aplicativo"></a>2026-12-28 — A peça lida por NFC chega à sessão fora da linha principal do aplicativo
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* o aplicativo faz mais de uma coisa ao mesmo tempo, cada uma numa "linha de
+execução" própria; a tela e os botões usam a principal. O aviso de peça lida por NFC chega por
+outra linha e muda o estado da sessão sem proteção nenhuma — se coincidir, no mesmo instante, com
+um toque num botão ou com o fim do tempo de ociosidade, um dos dois registros pode se perder. É
+raro (questão de milésimos de segundo), mas possível.
+
+*Detalhe técnico:*
+- `MainActivity.onTagDiscovered` repassa a peça a `pieceReadListener?.onPieceRead(...)` direto,
+  sem trocar de linha de execução. O retorno do modo leitor de NFC chega fora da linha principal —
+  fontes oficiais lidas em
+  [analysis.md](<analysis.md#2026-12-28-codigo-anterior-a-decisions-0057-saidas-da-sessao-e-pontos-vizinhos>).
+- `SessionViewModel.kt`: `sessionState` e `idleJob` são `var` comuns, sem trava. `onPieceRead` lê e
+  grava os dois (`recordAttempt`, `scheduleIdleTimeout`); pela linha principal, `onSkipRequested`,
+  `onPauseRequested`, `onExitConfirmed` e o próprio relógio de ociosidade (`viewModelScope`) gravam
+  os mesmos.
+- Efeitos possíveis de uma coincidência: uma tentativa, um pulo, uma pausa ou uma ociosidade some
+  do registro e do relatório; ou o relógio recomeçado pela leitura escapa do cancelamento feito por
+  `onExitConfirmed`/`onPauseRequested` e regrava depois o arquivo da sessão pausada.
+- Caminho do acessório: `BleAccessoryService` chama `connectGatt` sem `Handler`, numa versão cuja
+  referência oficial não diz em que linha de execução os retornos chegam —
+  `onCharacteristicChanged` provavelmente na mesma situação, sem confirmação na fonte.
+- Nenhum teste exercita isso: `MotorAppTest.kt` entrega a peça dentro de `runOnIdle`, e
+  `MainActivityTest.kt` por `dispatchTagDiscovered` — os dois na linha principal.
+- Não é código desta tarefa — `onTagDiscovered` e `SessionViewModel.kt` já eram assim desde
+  decisions/0052; com a leitura por NFC ligada sem depender da permissão de Bluetooth
+  (decisions/0057), vale também sem ela. Decidir onde a leitura passa pra linha principal (em
+  `MainActivity` e `BleAccessoryService`, antes de avisar; ou dentro do `SessionViewModel`) é
+  escolha real entre alternativas — pendência em [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
+
+### <a id="2026-12-28-girar-o-aparelho-no-meio-de-uma-sessao-perde-a-sessao"></a>2026-12-28 — Girar o aparelho no meio de uma sessão perde a sessão, e o relógio de ociosidade dela continua correndo
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* girar o celular, ou trocar entre tema claro e escuro, faz o Android recriar a
+tela do aplicativo. A sessão em jogo não sobrevive a isso: o aplicativo volta pra tela inicial. A
+sessão perdida, porém, continua com o relógio de ociosidade correndo e, vencido o prazo, grava o
+arquivo da sessão pausada — na abertura seguinte, aparece uma "Sessão pausada" que a pessoa nunca
+pausou.
+
+*Detalhe técnico:*
+- `AndroidManifest.xml`: `MainActivity` sem `android:configChanges` — girar o aparelho ou trocar o
+  tema recria a `Activity`.
+- `MotorApp.kt`: `current` e `activeSession` usam `remember`, que não sobrevive à recriação —
+  `current` volta a `launchScreenFor`, e `activeSession` a `null`.
+- `activateSession` cria o `SessionViewModel` direto, fora de qualquer `ViewModelStore`: o
+  `viewModelScope` dele nunca é cancelado. O relógio (`scheduleIdleTimeout`, que começa já na
+  criação) vence e chama `goIdle` + `saveSessionState` no mesmo arquivo de toda sessão
+  (`pausedSessionFile`) — inclusive por cima do arquivo de outra sessão pausada depois.
+- Só com o "Tempo de ociosidade" preenchido: vazio, vira `Long.MAX_VALUE`
+  (`idleThresholdMillisFrom`, `SessionConfigurationBuilder.kt`).
+- As ligações de leitura acompanham a recriação: o `onDispose` da composição antiga chama as
+  funções de desligar da `Activity` antiga.
+- Não é código desta tarefa — existe desde que `MotorApp()` passou a criar o `SessionViewModel` de
+  verdade. Decidir como a sessão sobrevive à tela recriada é escolha real entre alternativas (por
+  exemplo, guardar o `SessionViewModel` num `ViewModelStore`; ou declarar em `configChanges` as
+  mudanças que a própria tela trata) — pendência em [tasks.md](<tasks.md#em-aberto>), sem ADR
+  ainda.
+
+### <a id="2026-12-28-sair-da-sessao-na-sessao-pausada-nao-pede-confirmacao-nem-gera-o-relatorio"></a>2026-12-28 — "Sair da sessão", na tela de Sessão pausada, não pede confirmação nem gera o relatório
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* sair de uma sessão apaga o progresso que dava pra retomar; por isso a
+Especificação exige confirmar antes e gerar o relatório do que aconteceu até ali. Pela tela de
+jogo, é assim. Pela tela de Sessão pausada, "Sair da sessão" apaga direto — sem perguntar, sem
+relatório e sem a tela de Resultado —, e volta pra Navegação.
+
+*Detalhe técnico:*
+- EI-PAU-03 (sair exige confirmação explícita) e EI-PAU-04 (o relatório é gerado antes de apagar o
+  estado retomável) — Especificação, seção 6.12; DA-RET-14 (Resultado mostrado ao final de toda
+  sessão, inclusive ao sair antes do fim) e DA-RET-15 (aviso explícito antes de apagar o progresso
+  retomável) — Projeto Arquitetônico, seção 6.6.
+- `PausedSessionScreen.kt`: o botão "Sair da sessão" chama `onExitRequested` direto, sem janela de
+  confirmação.
+- `MotorApp.kt`: o `onExitRequested` da Sessão pausada chama `deleteSessionState` e vai pra
+  `AppScreen.Navigation` — nunca `onExitConfirmed`, que entrega o registro da sessão
+  (decisions/0023, decisions/0056), nem `AppScreen.Result`. A tabela de encadeamento de
+  [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>)
+  descreve esse mesmo caminho.
+- Com a sessão pausada ainda em memória (pausada sem fechar o aplicativo), o `SessionViewModel`
+  existe, com o registro. Com a sessão pausada lida do arquivo, na abertura do aplicativo, faltam a
+  configuração e a instância pra montar o relatório — mesma falta do
+  [achado de 14-12-2026](<#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>).
+- Não é código desta tarefa — a falta de confirmação e de relatório nessa saída já existia desde
+  [decisions/0040](<../decisions/0040-mecanismo-de-navegacao-entre-telas-do-motor.md>). Pendência em
+  [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo"></a>2026-12-28 — A ociosidade marca a sessão como pausada sem mudar a tela de jogo, e a peça seguinte conta como tentativa
+
+**Confirmado por:** leitura de código e teste ao vivo
+
+*Resumo simples:* pela regra, ociosidade e pausa têm o mesmo efeito — só muda o que dispara cada
+uma. Pausar pelo botão leva à tela de Sessão pausada. Vencido o tempo de ociosidade, a sessão é
+marcada como pausada e gravada, mas nada muda na tela: a pessoa não fica sabendo, e a próxima peça
+encostada conta como tentativa, sem passar por "Retomar". A única marca é a pausa contada no
+Resultado.
+
+*Detalhe técnico:*
+- RF-PAU-01
+  ([Requisitos](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção
+  6.12): "Ociosidade e pausa têm o mesmo efeito: o estado é guardado e retomado exatamente de onde
+  parou. A diferença entre as duas é apenas o que dispara cada uma." EI-PAU-01
+  ([Especificação](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>),
+  seção 6.12): nos dois casos, o motor "marca a sessão como pausada".
+- `SessionViewModel.kt`, `scheduleIdleTimeout`: vencido o prazo, chama `goIdle` e
+  `saveSessionState`, sem trocar a situação da tela de jogo (`setScreen`).
+  [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>) fixa o relógio — o
+  que o liga, o que o reinicia e o que ele faz ao vencer —, sem tratar do que a tela mostra.
+- `MotorApp.kt`: durante o jogo, só o botão de pausar (`onPauseRequested`) leva a
+  `AppScreen.Paused`; nada acompanha a ociosidade. Depois dela, a Sessão pausada só aparece se o
+  aplicativo for aberto de novo, a partir do arquivo gravado (`launchScreenFor`).
+- A peça lida depois da ociosidade vira tentativa pelo mesmo caminho do
+  [achado de 27-12-2026](<#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>):
+  `onPieceRead` só olha a situação da tela de jogo, e `recordAttempt` não olha se a sessão está
+  pausada.
+- Visto num celular de verdade: a cópia escondida do relatório registrou `WentIdle` 600 segundos
+  depois do começo da sessão, sem tentativa até ali; a tela de jogo continuou à mostra, a peça
+  encostada depois virou `AttemptRejected` e a negativa, e o Resultado mostrou "Pausas: 1" —
+  registros em
+  [analysis.md](<analysis.md#2026-12-28-ociosidade-numa-sessao-real-sem-nada-mudar-na-tela>).
+- Não é código desta tarefa — `scheduleIdleTimeout` é assim desde decisions/0024. Decidir o que a
+  tela mostra quando a ociosidade vence (por exemplo, a mesma Sessão pausada do botão de pausar;
+  ou um aviso na própria tela de jogo) é escolha real entre alternativas — pendência em
+  [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -918,5 +1141,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.23.0 | 20-12-2026 | Achado novo: confirmar a saída dentro de `MotorApp()` real deixa de exigir aparelho pro caminho sem PDF, como efeito da escrita automática de relatório deixar de existir. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.24.0 | 22-12-2026 | Achado novo: peça lida com a referência à mostra é ignorada, e nada leva a sessão adiante dali (sem correção, pendência nova). | Leitura de código ao escrever o teste de sessão real de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.25.0 | 27-12-2026 | Cinco achados novos, sem correção: o protótipo navegável também para na referência, sem nenhuma peça a simular ali, e pula a referência ao continuar pro próximo evento; sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão; num aparelho com Android 16, o topo das telas fica por baixo da barra de status; textos e ícone de pausar escuros sobre o fundo escuro, no tema escuro; com a referência à mostra e o NFC desligado, nenhum aviso aparece. Os quatro primeiros com pendência nova; o quinto, parte da pendência do aviso na tela de referência. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
+| 0.26.0 | 28-12-2026 | Sete achados novos, todos sobre código anterior a decisions/0057: pedido de permissão de Bluetooth interrompido contava como concedido, e depois de sair ou de terminar, a sessão continuava recebendo a peça lida, contra decisions/0052, ponto 3 — os dois com o mecanismo atual em `architecture.md`; e cinco com pendência nova — com a sessão pausada, a peça lida continua chegando à sessão; a ociosidade marca a sessão como pausada sem mudar a tela de jogo, e a peça seguinte conta como tentativa; a peça lida por NFC chega à sessão fora da linha principal do aplicativo; girar o aparelho no meio de uma sessão perde a sessão, com o relógio de ociosidade dela ainda correndo; "Sair da sessão", na tela de Sessão pausada, não pede confirmação nem gera o relatório. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

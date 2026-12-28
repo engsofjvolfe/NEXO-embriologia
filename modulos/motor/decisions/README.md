@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.31.0 |
-| Data | 22-12-2026 |
+| Versão | 0.32.0 |
+| Data | 28-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -96,6 +96,8 @@
 | [0054](0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md) | Relatório exportado só sob pedido explícito da pessoa, nunca sozinho |
 | [0055](0055-copia-automatica-escondida-do-relatorio-mais-recente.md) | Cópia automática e escondida do relatório mais recente, sem tela de histórico |
 | [0056](0056-copia-escondida-guarda-o-registro-da-sessao.md) | A cópia escondida do relatório guarda o registro da sessão, não o texto pronto |
+| [0057](0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md) | Ligação da leitura por NFC separada da ligação do acessório por Bluetooth |
+| [0058](0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md) | Tela de fundo dos testes de MotorApp() e da ligação real com MainActivity |
 
 ## Controle de versão
 
@@ -141,5 +143,6 @@ pelo ADR-NNNN). -->
 | 0.29.0 | 17-12-2026 | ADRs 0049 e 0050 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0051 acrescentada. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.30.0 | 20-12-2026 | ADRs 0052 e 0053 acrescentadas ao índice, retroativamente — já existiam como arquivo desde as tarefas que as criaram, mas nunca tinham entrado nesta lista. ADR 0054 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0054 |
 | 0.31.0 | 22-12-2026 | ADR 0055 acrescentada ao índice, retroativamente — já existia como arquivo desde a tarefa que a criou, mas nunca tinha entrado nesta lista. ADR 0056 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0056 |
+| 0.32.0 | 28-12-2026 | ADRs 0057 e 0058 acrescentadas ao índice. | Resolução de [decisions/0057](0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md) e de [decisions/0058](0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

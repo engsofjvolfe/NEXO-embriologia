@@ -27,9 +27,19 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
 
     private var nfcAdapter: NfcAdapter? = null
     var pieceReadListener: PieceReadListener? = null
-    var connectionStateListener: ConnectionStateListener? = null
     var radioStateListener: RadioStateListener? = null
     private var bleAccessoryService: BleAccessoryService? = null
+
+    // decisions/0057: os três ouvintes recebidos na ativação do acessório por Bluetooth, guardados
+    // juntos até o Service ficar vinculado -- separados dos dois da leitura por NFC, acima, que
+    // valem com ou sem o acessório.
+    private class AccessoryListeners(
+        val pieceRead: PieceReadListener,
+        val connectionState: ConnectionStateListener,
+        val radioState: RadioStateListener,
+    )
+
+    private var accessoryListeners: AccessoryListeners? = null
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -38,8 +48,9 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
         }
     }
 
-    // decisions/0052: vinculado só enquanto existe sessão em jogo -- decisions/0018 exige que
-    // esse Service só inicie depois da permissão de Bluetooth concedida, pedida nesse momento.
+    // decisions/0052 e decisions/0057: vinculado só enquanto o acessório por Bluetooth da sessão em
+    // jogo está ligado, o que só acontece com a permissão de Bluetooth concedida -- decisions/0018
+    // exige que esse Service só inicie depois dela.
     private val bleServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             val service = (binder as BleAccessoryService.LocalBinder).getService()
@@ -53,14 +64,15 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
         }
     }
 
-    // Único lugar que entrega os três ouvintes atuais pro Service já vinculado -- só
-    // onServiceConnected chama isto hoje, porque onGameSessionActivated já grava os ouvintes
-    // antes de vincular o Service (o bindService que leva a essa chamada).
+    // Único lugar que passa os ouvintes do acessório pro Service vinculado: na conexão dele
+    // (onServiceConnected, com os três que activateBluetoothAccessory guardou antes de vincular) e na
+    // desativação (deactivateBluetoothAccessory, com os três já nulos).
     private fun applyListenersToBleService() {
+        val listeners = accessoryListeners
         bleAccessoryService?.apply {
-            setPieceReadListener(pieceReadListener)
-            setConnectionStateListener(connectionStateListener)
-            setRadioStateListener(radioStateListener)
+            setPieceReadListener(listeners?.pieceRead)
+            setConnectionStateListener(listeners?.connectionState)
+            setRadioStateListener(listeners?.radioState)
         }
     }
 
@@ -70,31 +82,60 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
         setContent {
             NexoMotorTheme {
                 MotorApp(
-                    onGameSessionActivated = { piece, connection, radio ->
-                        pieceReadListener = piece
-                        connectionStateListener = connection
-                        radioStateListener = radio
-                        bindService(Intent(this, BleAccessoryService::class.java), bleServiceConnection, BIND_AUTO_CREATE)
-                    },
-                    onGameSessionDeactivated = {
-                        bleAccessoryService?.disconnect()
-                        unbindService(bleServiceConnection)
-                        bleAccessoryService = null
-                        pieceReadListener = null
-                        connectionStateListener = null
-                        radioStateListener = null
-                    },
+                    onGameSessionActivated = ::activateNfcReading,
+                    onGameSessionDeactivated = ::deactivateNfcReading,
                     // decisions/0053: pergunta específica que falta responder (se a pessoa já
                     // recusou essa permissão antes) -- nunca a própria Activity nem um Context
-                    // convertido pra ela, mesmo padrão dos dois parâmetros acima.
+                    // convertido pra ela, mesmo padrão das funções de ligação ao redor.
                     shouldShowBluetoothPermissionRationale = {
                         requiredBluetoothPermissions().any { permission ->
                             shouldShowRequestPermissionRationale(permission)
                         }
                     },
+                    onBluetoothAccessoryActivated = ::activateBluetoothAccessory,
+                    onBluetoothAccessoryDeactivated = ::deactivateBluetoothAccessory,
                 )
             }
         }
+    }
+
+    // As quatro funções de ligação entregues a MotorApp() (decisions/0057) -- internal, não
+    // private, pra MainActivityTest.kt chamar direto, sem montar uma sessão inteira pela tela.
+
+    // decisions/0057, ponto 2: leitura por NFC ligada à sessão assim que ela existe, sem depender
+    // de permissão nenhuma. A sessão só passa a existir depois de um toque na tela, já depois de
+    // onResume -- por isso o estado atual do NFC é avisado aqui também; sem isso, um NFC já
+    // desligado no começo da sessão só chegaria a ela na próxima troca de estado do rádio.
+    internal fun activateNfcReading(pieceListener: PieceReadListener, radioListener: RadioStateListener) {
+        pieceReadListener = pieceListener
+        radioStateListener = radioListener
+        notifyNfcState()
+    }
+
+    internal fun deactivateNfcReading() {
+        pieceReadListener = null
+        radioStateListener = null
+    }
+
+    // decisions/0057, ponto 3: acessório por Bluetooth -- MotorApp() só chama isto com a permissão
+    // de Bluetooth concedida (decisions/0053).
+    internal fun activateBluetoothAccessory(
+        pieceListener: PieceReadListener,
+        connectionListener: ConnectionStateListener,
+        radioListener: RadioStateListener,
+    ) {
+        accessoryListeners = AccessoryListeners(pieceListener, connectionListener, radioListener)
+        bindService(Intent(this, BleAccessoryService::class.java), bleServiceConnection, BIND_AUTO_CREATE)
+    }
+
+    // Os ouvintes saem do Service antes da desconexão: uma peça notificada pelo acessório enquanto
+    // ela termina não chega mais à sessão que está saindo.
+    internal fun deactivateBluetoothAccessory() {
+        accessoryListeners = null
+        applyListenersToBleService()
+        bleAccessoryService?.disconnect()
+        unbindService(bleServiceConnection)
+        bleAccessoryService = null
     }
 
     override fun onResume() {

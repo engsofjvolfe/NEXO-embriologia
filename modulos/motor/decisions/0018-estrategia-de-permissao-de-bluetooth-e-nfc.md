@@ -118,6 +118,30 @@ alguns casos), e como a pessoa fica sabendo se o Bluetooth ou o NFC
 estão desligados no aparelho dela — as duas pertencem ao desenho visual
 das telas, ainda pendente (ver [tasks.md](<../docs/tasks.md#em-aberto>)).
 
+**Nota de acompanhamento — 28-12-2026:**
+
+*Resumo simples:* o Contexto acima diz que nenhuma das cinco permissões
+de Bluetooth é concedida sozinha. Duas delas são: `BLUETOOTH` e
+`BLUETOOTH_ADMIN`, as das versões até o Android 11, já vêm concedidas
+na instalação do aplicativo. A decisão não muda — o aplicativo continua
+pedindo a lista inteira da versão em uso, e só liga o acessório com
+todas concedidas.
+
+*Detalhe técnico:* `[REVISAR-EXTERNO]` A referência oficial de
+`Manifest.permission` (GOOGLE, [s.d.]d), lida em 28 dez. 2026, dá
+"Protection level: normal" a `BLUETOOTH` e `BLUETOOTH_ADMIN`, e
+"Protection level: dangerous" a `ACCESS_FINE_LOCATION`, `BLUETOOTH_SCAN`
+e `BLUETOOTH_CONNECT`. A visão geral de permissões do Android (GOOGLE,
+[s.d.]e) põe a permissão de nível `normal` entre as de instalação — "The
+system automatically grants your app the permissions when the user
+installs your app" (o sistema concede essas permissões sozinho, quando a
+pessoa instala o aplicativo) — e só a de nível `dangerous` entre as que
+o aplicativo precisa pedir em tempo de execução. Consequência pra quem
+confere a permissão: até o Android 11, as duas de nível `normal` já
+chegam concedidas, e só `ACCESS_FINE_LOCATION` depende do pedido — por
+isso a checagem (`hasBluetoothPermissions`) exige a lista inteira, nunca
+uma só delas; conferido em `BluetoothPermissionsTest.kt`.
+
 ## Referências
 
 Fontes externas citadas no Contexto, no formato definido pela norma
@@ -138,3 +162,13 @@ https://developer.android.com/develop/connectivity/nfc/nfc. Acesso em:
 GOOGLE. **Request runtime permissions**. Android Developers, [s.d.]c.
 Disponível em: https://developer.android.com/training/permissions/requesting.
 Acesso em: 14 ago. 2026.
+
+GOOGLE. **Manifest.permission**. Android Developers — referência de API,
+[s.d.]d. Disponível em:
+https://developer.android.com/reference/android/Manifest.permission.
+Acesso em: 28 dez. 2026.
+
+GOOGLE. **Permissions on Android**. Android Developers, [s.d.]e.
+Disponível em:
+https://developer.android.com/guide/topics/permissions/overview. Acesso
+em: 28 dez. 2026.

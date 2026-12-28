@@ -153,6 +153,21 @@ presumidos):
   `BleAccessoryService` vinculado) à ponta de destino (o `ViewModel` da
   sessão em curso).
 
+**Nota de acompanhamento — 27-12-2026:**
+
+*Resumo simples:* esta decisão ligava a leitura por NFC e o acessório
+por Bluetooth à sessão numa chamada só, feita só com a permissão de
+Bluetooth concedida — sem a permissão, nem a leitura por NFC chegava na
+sessão.
+[decisions/0057](0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md)
+separa as duas ligações; o restante desta decisão continua valendo.
+
+*Detalhe técnico:* substituídos por decisions/0057: o ponto 2
+(assinatura de `MotorApp()`) e o ponto 4 (o que as funções de ativação
+e de desativação fazem em `MainActivity`). Continuam valendo: o ponto 1,
+agora pela ativação do acessório por Bluetooth, e o ponto 3, agora pela
+ativação da leitura por NFC.
+
 ## Referências
 
 Fontes externas citadas no Contexto, no formato definido pela norma

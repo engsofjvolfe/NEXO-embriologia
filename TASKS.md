@@ -20,14 +20,19 @@
       com a imagem de referência na tela, no começo da sessão ou de
       cada evento encadeado —, o
       aplicativo já pede a permissão de Bluetooth em tempo de execução
-      quando precisa dela, e os botões de exportar/compartilhar da
-      tela de Resultado já funcionam de verdade. Falta ainda fazer a
-      leitura por NFC chegar na sessão quando a pessoa recusa a
-      permissão de Bluetooth — hoje recusar o Bluetooth desliga o NFC
-      junto —, corrigir dois problemas visuais vistos num aparelho de
-      verdade (o topo das telas fica por baixo da barra do relógio, e
-      parte dos textos sai escura sobre fundo escuro), além de alguns
-      testes que exigem aparelho ou emulador de verdade.
+      quando precisa dela, os botões de exportar/compartilhar da tela
+      de Resultado já funcionam de verdade, e a peça encostada no
+      celular chega na sessão mesmo sem a permissão de Bluetooth. Falta
+      ainda decidir o que acontece com a peça lida enquanto a sessão
+      está pausada e o que a tela mostra quando o tempo sem tentativa
+      da sessão vence, fazer "Sair da sessão", na tela de sessão pausada,
+      pedir confirmação e gerar o relatório, fazer a sessão sobreviver
+      quando a pessoa gira o aparelho, garantir que uma peça lida no
+      mesmo instante de um toque na tela não apague nenhum registro,
+      corrigir dois problemas visuais vistos num aparelho de verdade (o
+      topo das telas fica por baixo da barra do relógio, e parte dos
+      textos sai escura sobre fundo escuro), além de alguns testes que
+      exigem aparelho ou emulador de verdade.
 
       *Detalhe técnico:* ver
       [modulos/motor/docs/tasks.md, Em aberto](modulos/motor/docs/tasks.md#em-aberto)

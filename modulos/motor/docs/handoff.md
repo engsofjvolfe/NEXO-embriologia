@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.78.0 |
-| Data | 27-12-2026 |
+| Versão | 0.79.0 |
+| Data | 28-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -203,6 +203,12 @@
   resolução de decisions/0055 e 0056: cópia escondida do relatório
   mais recente, reaberta ao abrir o aplicativo, implementada e
   testada.
+- [decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) —
+  ligação da leitura por NFC separada da ligação do acessório por
+  Bluetooth decidida e implementada.
+- [decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) —
+  tela de fundo dos testes de `MotorApp()` e da ligação real com
+  `MainActivity` decidida.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -300,5 +306,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.76.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0055. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.77.0 | 22-12-2026 | Acrescentado ponteiro para decisions/0056 e `PendingReport.kt`; linha de decisions/0055 sem a pendência de código, já resolvida. Nenhum ponteiro novo pro achado e as pendências novas (`findings.md` e `tasks.md` já citados). | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.78.0 | 27-12-2026 | Nenhum ponteiro novo (`architecture.md`, `analysis.md`, `findings.md`, `tasks.md` e decisions/0022 já citados). | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa", com teste num aparelho de verdade — ver [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>) e, o teste, [analysis.md](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
+| 0.79.0 | 28-12-2026 | Acrescentado ponteiro para decisions/0057 e decisions/0058. | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) — separação entre a ligação da leitura por NFC e a do acessório por Bluetooth; resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) — tela de fundo dos testes de `MotorApp()` e da ligação real com `MainActivity`; teste num celular de verdade — resultado em [tasks.md, Resolvidas](<tasks.md#resolvidas>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

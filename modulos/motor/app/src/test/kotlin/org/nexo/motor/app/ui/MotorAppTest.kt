@@ -17,14 +17,17 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.nexo.motor.app.connectivity.ConnectionStateListener
 import org.nexo.motor.app.connectivity.PieceReadListener
+import org.nexo.motor.app.connectivity.RadioStateListener
+import org.nexo.motor.app.connectivity.denyBluetoothPermissions
+import org.nexo.motor.app.connectivity.grantBluetoothPermissions
 import org.nexo.motor.app.connectivity.requiredBluetoothPermissions
 import org.nexo.motor.app.report.DestinationNotOpenedProvider
 import org.nexo.motor.app.report.pendingReportFile
 import org.nexo.motor.app.report.registrarSaidaDoPrimeiroArquivoExportado
 import org.nexo.motor.core.content.eventNamed
 import org.nexo.motor.core.content.listStoredContentInstances
-import org.nexo.motor.core.content.storeContentPackage
 import org.nexo.motor.core.report.EventConfiguration
 import org.nexo.motor.core.report.PendingReport
 import org.nexo.motor.core.report.ReportFormat
@@ -43,36 +46,30 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class MotorAppTest {
 
-    // createAndroidComposeRule (em vez de createComposeRule) só pra expor composeTestRule.activity
-    // -- necessário pra simular o retorno do pedido de permissão via ShadowActivity
-    // (decisions0053, abaixo); mesmo host (ComponentActivity), nenhuma mudança de comportamento
-    // nos testes já existentes.
+    // A mesma tela de fundo genérica de createComposeRule() (ComponentActivity), aberta ao teste pra
+    // ele conferir e responder o pedido de permissão de Bluetooth (ultimoPedidoDePermissao,
+    // responderPedidoDePermissaoDeBluetooth, abaixo) -- decisions/0058.
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    // O arquivo do DataStore da escolha de consentimento lembrada sobrevive de um método de teste
-    // pro outro dentro da mesma sandbox do Robolectric (mesma armadilha já documentada em
-    // ConsentPreferenceTest.kt) -- sem isso, a ordem em que os testes rodam decide se a tela de
-    // Consentimento aparece ou não, quebrando testes que não têm nada a ver com essa escolha.
+    // Motivo em apagarEstadoGuardadoDoAplicativo (AppTestSteps.kt).
     @Before
-    fun limparEscolhaDeConsentimentoLembrada() = runBlocking {
-        saveConsentChoice(RuntimeEnvironment.getApplication(), null)
-    }
+    fun apagarEstadoGuardado() = apagarEstadoGuardadoDoAplicativo(RuntimeEnvironment.getApplication())
 
-    // Mesma armadilha da escolha de consentimento, acima, só que com a concessão de permissão de
-    // Bluetooth (shadowOf(application).grantPermissions, usado por alguns testes decisions0053):
-    // sobrevive de um método de teste pro outro dentro da mesma sandbox do Robolectric. Sem este
-    // reset, a ordem de execução decide se hasBluetoothPermissions() já começa concedida ou não,
-    // quebrando testes que dependem de começar sem permissão.
+    // Mesma armadilha do estado guardado, acima, só que com a concessão de permissão de Bluetooth
+    // (grantBluetoothPermissions, usado por alguns testes abaixo): sobrevive de um método de teste
+    // pro outro dentro da mesma sandbox do Robolectric. Sem este reset, a ordem de execução decide se
+    // hasBluetoothPermissions() já começa concedida ou não, quebrando testes que dependem de começar
+    // sem permissão.
     @Before
-    fun negarPermissaoDeBluetoothPorPadrao() {
-        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(*requiredBluetoothPermissions())
-    }
+    fun negarPermissaoDeBluetoothPorPadrao() = denyBluetoothPermissions()
 
     // decisions/0048: a lista de Navegação lê `listStoredContentInstances` de verdade -- os testes
     // que clicam direto num evento (todos herdados de quando a lista vinha de `ConteudoInicial.kt`,
@@ -81,32 +78,15 @@ class MotorAppTest {
     // ContentPackageTestFixtures.kt (compartilhado com ImportPickedContentPackageTest.kt), não um
     // atalho que só a implementação aceitaria.
     @Before
-    fun guardarPacoteDeConteudoDeExemplo() {
-        val context = RuntimeEnvironment.getApplication()
-        contentPackagesDirectory(context).deleteRecursively()
-        storeContentPackage(
-            contentPackageZip(
-                contentPackageManifest(
-                    instanceName = nomeDaInstanciaDeExemplo,
-                    events = eventosDeExemplo,
-                    retentionPeriod = prazoDeExemplo,
-                    collectionPurpose = finalidadeDeExemplo,
-                ),
-            ),
-            contentPackagesDirectory(context),
-        )
-    }
-
-    // O arquivo da sessão pausada e a cópia escondida do relatório (decisions/0055) moram na área
-    // privada do aplicativo e sobrevivem de um método de teste pro outro dentro da mesma sandbox do
-    // Robolectric, mesma armadilha da escolha de consentimento, acima -- sem apagar os dois antes
-    // de cada teste, um teste que pausa ou termina uma sessão faria o seguinte abrir na Sessão
-    // pausada ou no Resultado, em vez da Navegação.
-    @Before
-    fun apagarArquivosGuardadosDeSessao() {
-        arquivoDaSessaoPausada().delete()
-        arquivoDaCopiaEscondida().delete()
-    }
+    fun guardarPacoteDeConteudoDeExemplo() = guardarSoEstePacoteDeConteudo(
+        RuntimeEnvironment.getApplication(),
+        contentPackageManifest(
+            instanceName = nomeDaInstanciaDeExemplo,
+            events = eventosDeExemplo,
+            retentionPeriod = prazoDeExemplo,
+            collectionPurpose = finalidadeDeExemplo,
+        ),
+    )
 
     private val nomeDaInstanciaDeExemplo = "Instância de teste"
 
@@ -120,6 +100,11 @@ class MotorAppTest {
     )
     private val nomeDoPrimeiroEvento = eventosDeExemplo.first().name
     private val nomeDoSegundoEvento = eventosDeExemplo[1].name
+
+    // EI-SES-02: sem escolher "Começar em", a sessão começa na primeira posição, e cada evento
+    // encadeado depois do primeiro também começa nela -- valor escrito aqui a partir da
+    // Especificação, nunca lido do código da tela.
+    private val primeiraPosicao = 1
 
     // decisions/0051, findings.md 2026-12-17: finalidade e prazo do pacote de exemplo diferentes do
     // padrão da fixture -- se consentTextFor ignorasse a instância e devolvesse o texto do padrão,
@@ -170,27 +155,16 @@ class MotorAppTest {
         ),
     )
 
-    private fun abrirConfiguracaoDoPrimeiroEvento() {
-        composeTestRule.onNodeWithText(nomeDoPrimeiroEvento).performClick()
-    }
+    private fun abrirConfiguracaoDoPrimeiroEvento() = composeTestRule.abrirConfiguracaoDoEvento(nomeDoPrimeiroEvento)
 
-    private fun pedirInicioDeSessao() {
-        composeTestRule.onNodeWithText("Iniciar sessão").performScrollTo().performClick()
-    }
+    private fun pedirInicioDeSessao() = composeTestRule.pedirInicioDaSessao()
 
-    // decisions/0045: sem escolha de consentimento lembrada (caso padrão de todos os testes que só
-    // querem chegar no jogo), "Iniciar sessão" passa por AppScreen.Consent antes de AppScreen.Game.
-    private fun abrirConfiguracaoEIniciarSessao() {
-        abrirConfiguracaoDoPrimeiroEvento()
-        pedirInicioDeSessao()
-        composeTestRule.onNodeWithText("Li e concordo").performClick()
-        composeTestRule.onNodeWithText("Continuar").performClick()
-    }
+    // Caso padrão de todos os testes que só querem chegar no jogo: sem escolha de consentimento
+    // lembrada, passando pelo Consentimento.
+    private fun abrirConfiguracaoEIniciarSessao() =
+        composeTestRule.iniciarSessaoDoEventoPeloConsentimento(nomeDoPrimeiroEvento)
 
-    private fun confirmarSaidaDaSessao() {
-        composeTestRule.onNodeWithText("Sair").performClick()
-        composeTestRule.onNodeWithTag(EXIT_CONFIRM_BUTTON_TAG).performClick()
-    }
+    private fun confirmarSaidaDaSessao() = composeTestRule.confirmarSaidaDaTelaDeJogo()
 
     // Caminho mais curto até o Resultado de uma sessão real: iniciar e confirmar a saída.
     private fun iniciarETerminarSessaoPelaSaida() {
@@ -464,26 +438,20 @@ class MotorAppTest {
     }
 
     // decisions/0032, decisão 6 (achado de findings.md, 2026-12-22): numa sessão real, a peça
-    // lida com a referência à mostra -- entregue pelo mesmo ouvinte que MotorApp() repassa à
-    // MainActivity (decisions/0052) -- é tentativa: a referência sai da tela, e o erro chega ao
-    // Resultado e à cópia escondida. A peça lida é a da posição seguinte à esperada, do próprio
-    // evento. Permissão de Bluetooth concedida porque, hoje, MotorApp() só entrega os ouvintes --
-    // inclusive o de peça lida, que o NFC usa -- com ela (findings.md, 2026-12-27; pendência em
-    // tasks.md).
+    // lida com a referência à mostra -- entregue pelo ouvinte da leitura por NFC que MotorApp()
+    // repassa à MainActivity (decisions/0052) -- é tentativa: a referência sai da tela, e o erro
+    // chega ao Resultado e à cópia escondida. A peça lida é a da posição seguinte à esperada, do
+    // próprio evento. Sem a permissão de Bluetooth (o padrão destes testes): a leitura por NFC liga
+    // sem depender dela (decisions/0057).
     @Test
     fun `decisions0032 - peca lida com a referencia a mostra numa sessao real conta como tentativa`() {
-        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
         var ouvinteDePeca: PieceReadListener? = null
-        composeTestRule.setContent {
-            MotorApp(onGameSessionActivated = { peca, _, _ -> ouvinteDePeca = peca })
-        }
+        abrirMotorAppRegistrandoLigacoes(aoLigarALeituraPorNfc = { peca, _ -> ouvinteDePeca = peca })
         abrirConfiguracaoEIniciarSessao()
         composeTestRule.waitForReferenceImage()
-        // EI-SES-02: sem escolher "Começar em", a sessão começa na posição 1.
-        val posicaoEsperada = 1
 
         composeTestRule.runOnIdle {
-            checkNotNull(ouvinteDePeca).onPieceRead(etiquetaDoPrimeiroEvento(posicao = posicaoEsperada + 1))
+            checkNotNull(ouvinteDePeca).onPieceRead(etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao + 1))
         }
 
         composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).assertDoesNotExist()
@@ -495,10 +463,10 @@ class MotorAppTest {
 
     // Etiqueta lida do pacote guardado de verdade (guardarPacoteDeConteudoDeExemplo, acima) --
     // nunca escrita à mão a partir de como ContentPackageTestFixtures.kt numera as etiquetas.
-    private fun etiquetaDoPrimeiroEvento(posicao: Int): String =
+    private fun etiquetaDo(nomeDoEvento: String, posicao: Int): String =
         listStoredContentInstances(contentPackagesDirectory(RuntimeEnvironment.getApplication()))
             .single()
-            .eventNamed(nomeDoPrimeiroEvento)
+            .eventNamed(nomeDoEvento)
             .frames[posicao - 1]
             .tagId
 
@@ -614,152 +582,303 @@ class MotorAppTest {
         composeTestRule.onNodeWithText(textoDeConsentimentoEsperado).assertIsDisplayed()
     }
 
-    // decisions/0053: permissão já concedida (grantPermissions simula isso sob Robolectric, mesmo
-    // padrão já usado em BleAccessoryServiceTest.kt) -- onGameSessionActivated chama direto, sem
-    // pedir nada de novo.
-    @Test
-    fun `decisions0053 - permissao de Bluetooth ja concedida ativa a sessao real ao entrar na tela de jogo`() {
-        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
-        var activated = false
+    // decisions/0057: as quatro funções de ligação de MotorApp(), registradas na ordem em que são
+    // chamadas -- os testes abaixo conferem a sequência inteira contra o que a ADR decide: a
+    // leitura por NFC liga assim que a sessão existe, com ou sem a permissão de Bluetooth; o
+    // acessório por Bluetooth, só com ela (decisions/0053); quando a sessão deixa de existir, as
+    // duas se desfazem na ordem inversa da ativação, o acessório só se tiver sido ligado.
+    private enum class Ligacao { NFC_LIGADO, NFC_DESLIGADO, ACESSORIO_LIGADO, ACESSORIO_DESLIGADO }
 
-        composeTestRule.setContent {
-            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        composeTestRule.waitForIdle()
+    // Uma sessão com a permissão de Bluetooth concedida, do começo ao fim: as duas ligações e, quando
+    // ela deixa de existir, as duas desfeitas, na ordem inversa.
+    private val sessaoComAcessorioDoComecoAoFim = listOf(
+        Ligacao.NFC_LIGADO,
+        Ligacao.ACESSORIO_LIGADO,
+        Ligacao.ACESSORIO_DESLIGADO,
+        Ligacao.NFC_DESLIGADO,
+    )
 
-        assertTrue(activated)
-    }
-
-    // Sem permissão e sem recusa anterior (shouldShowBluetoothPermissionRationale padrão, que
-    // devolve falso): dispara o pedido do sistema direto, sem explicação -- não ativa a sessão
-    // (ninguém respondeu ao pedido ainda) nem mostra o aviso (ele só aparece depois de uma recusa).
-    // Confere também que o pedido real foi mesmo disparado (lastRequestedPermission, via
-    // ShadowActivity) -- sem essa checagem, um "else" vazio (bug: nenhum pedido disparado) passaria
-    // pelas mesmas duas asserções abaixo.
-    @Test
-    fun `decisions0053 - sem permissao e sem recusa anterior, nao ativa a sessao nem mostra aviso`() {
-        var activated = false
-
-        composeTestRule.setContent {
-            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        composeTestRule.waitForIdle()
-
-        assertFalse(activated)
-        composeTestRule.onNodeWithText("Permitir Bluetooth").assertDoesNotExist()
-        assertEquals(
-            requiredBluetoothPermissions().toList(),
-            shadowOf(composeTestRule.activity).lastRequestedPermission?.requestedPermissions?.toList(),
-        )
-    }
-
-    // Sem permissão e com recusa anterior (shouldShowBluetoothPermissionRationale = { true }) --
-    // o aviso aparece de verdade dentro do MotorApp() real, não só isolado em SessionGameScreenTest.
-    @Test
-    fun `decisions0053 - sem permissao e com recusa anterior, MotorApp mostra o aviso na tela de jogo`() {
-        var activated = false
-
+    // Os dois últimos parâmetros recebem os ouvintes que MotorApp() entrega a cada par -- pra um teste
+    // ler peças na sessão real, como a antena ou o acessório fariam, ou conferir quem os recebe.
+    private fun abrirMotorAppRegistrandoLigacoes(
+        recusaAnteriorDaPermissao: Boolean = false,
+        aoLigarALeituraPorNfc: (PieceReadListener, RadioStateListener) -> Unit = { _, _ -> },
+        aoLigarOAcessorio: (PieceReadListener, ConnectionStateListener, RadioStateListener) -> Unit = { _, _, _ -> },
+    ): List<Ligacao> {
+        val ligacoes = mutableListOf<Ligacao>()
         composeTestRule.setContent {
             MotorApp(
-                onGameSessionActivated = { _, _, _ -> activated = true },
-                shouldShowBluetoothPermissionRationale = { true },
+                onGameSessionActivated = { peca, radio ->
+                    ligacoes += Ligacao.NFC_LIGADO
+                    aoLigarALeituraPorNfc(peca, radio)
+                },
+                onGameSessionDeactivated = { ligacoes += Ligacao.NFC_DESLIGADO },
+                shouldShowBluetoothPermissionRationale = { recusaAnteriorDaPermissao },
+                onBluetoothAccessoryActivated = { peca, conexao, radio ->
+                    ligacoes += Ligacao.ACESSORIO_LIGADO
+                    aoLigarOAcessorio(peca, conexao, radio)
+                },
+                onBluetoothAccessoryDeactivated = { ligacoes += Ligacao.ACESSORIO_DESLIGADO },
             )
         }
-        abrirConfiguracaoEIniciarSessao()
+        return ligacoes
+    }
+
+    // Motivo da espera em iniciarSessaoDoEventoEEsperarAsLigacoes (AppTestSteps.kt).
+    private fun iniciarSessaoEEsperarAsLigacoes() =
+        composeTestRule.iniciarSessaoDoEventoEEsperarAsLigacoes(nomeDoPrimeiroEvento)
+
+    private fun ultimoPedidoDePermissao() = shadowOf(composeTestRule.activity).lastRequestedPermission
+
+    // decisions/0053, ponto 3, com a função de decisions/0057: permissão já concedida -- a leitura
+    // por NFC e o acessório ligam direto, sem pedir nada de novo.
+    @Test
+    fun `decisions0057 - permissao de Bluetooth ja concedida liga a leitura por NFC e o acessorio, sem pedir nada`() {
+        grantBluetoothPermissions()
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+
+        iniciarSessaoEEsperarAsLigacoes()
+
+        assertEquals(listOf(Ligacao.NFC_LIGADO, Ligacao.ACESSORIO_LIGADO), ligacoes)
+        assertNull(ultimoPedidoDePermissao())
+    }
+
+    // Sem permissão e sem recusa anterior (shouldShowBluetoothPermissionRationale devolve falso): a
+    // leitura por NFC liga na hora, e o pedido do sistema sai direto, sem explicação -- o acessório
+    // não liga (ninguém respondeu ao pedido ainda) e o aviso não aparece (ele só existe depois de uma
+    // recusa). O pedido real é conferido (lastRequestedPermission, via ShadowActivity) -- sem essa
+    // checagem, um "else" vazio (bug: nenhum pedido disparado) passaria pelas mesmas asserções.
+    @Test
+    fun `decisions0057 - sem permissao e sem recusa anterior, liga a leitura por NFC e pede a permissao, sem ligar o acessorio`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+
+        iniciarSessaoEEsperarAsLigacoes()
+
+        assertEquals(listOf(Ligacao.NFC_LIGADO), ligacoes)
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertDoesNotExist()
+        assertEquals(requiredBluetoothPermissions().toList(), ultimoPedidoDePermissao()?.requestedPermissions?.toList())
+    }
+
+    // Sem permissão e com recusa anterior (shouldShowBluetoothPermissionRationale devolve
+    // verdadeiro): a leitura por NFC liga na hora, e o aviso aparece de verdade dentro do MotorApp()
+    // real, não só isolado em SessionGameScreenTest -- o pedido em si só sai pelo botão do aviso.
+    @Test
+    fun `decisions0057 - sem permissao e com recusa anterior, liga a leitura por NFC e mostra o aviso, sem ligar o acessorio`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes(recusaAnteriorDaPermissao = true)
+
+        iniciarSessaoEEsperarAsLigacoes()
 
         composeTestRule.onNodeWithText("Permitir Bluetooth").assertIsDisplayed()
-        assertFalse(activated)
+        assertEquals(listOf(Ligacao.NFC_LIGADO), ligacoes)
+        assertNull(ultimoPedidoDePermissao())
     }
 
-    // Resultado do pedido (decisions/0053, Decisão, ponto 3, último item) -- até aqui nenhum teste
-    // simulava o retorno do próprio pedido do sistema, só os três estados de antes dele. Devolvido
-    // via ShadowActivity.onRequestPermissionsResult, que a ActivityResultRegistry real (hospedada
-    // pela própria ComponentActivity) encaminha pro callback de bluetoothPermissionLauncher.
+    // Resultado do pedido (decisions/0053, Decisão, ponto 3, último item), devolvido via
+    // ShadowActivity.onRequestPermissionsResult, que a ActivityResultRegistry real (hospedada pela
+    // própria ComponentActivity) encaminha pro callback de bluetoothPermissionLauncher.
     @Test
-    fun `decisions0053 - resultado do pedido concedido ativa a sessao`() {
-        var activated = false
+    fun `decisions0057 - pedido concedido liga o acessorio, com a leitura por NFC ja ligada`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
 
-        composeTestRule.setContent {
-            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        responderPedidoDePermissaoDeBluetooth(concedida = true)
+        iniciarSessaoEEsperarAsLigacoes()
+        responderPedidoDePermissaoDeBluetooth(RespostaAoPedido.CONCEDIDA)
 
-        assertTrue(activated)
+        assertEquals(listOf(Ligacao.NFC_LIGADO, Ligacao.ACESSORIO_LIGADO), ligacoes)
     }
 
     @Test
-    fun `decisions0053 - resultado do pedido recusado nao ativa a sessao`() {
-        var activated = false
+    fun `decisions0057 - pedido recusado mantem so a leitura por NFC ligada`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
 
-        composeTestRule.setContent {
-            MotorApp(onGameSessionActivated = { _, _, _ -> activated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        responderPedidoDePermissaoDeBluetooth(concedida = false)
+        iniciarSessaoEEsperarAsLigacoes()
+        responderPedidoDePermissaoDeBluetooth(RespostaAoPedido.RECUSADA)
 
-        assertFalse(activated)
+        assertEquals(listOf(Ligacao.NFC_LIGADO), ligacoes)
     }
 
-    private fun responderPedidoDePermissaoDeBluetooth(concedida: Boolean) {
-        // DisposableEffect(activeSession) (MotorApp.kt), que dispara o pedido, só termina de rodar
-        // depois de um ciclo de recomposição a mais do que o próprio clique em "Continuar" -- sem
-        // este waitForIdle(), lastRequestedPermission ainda lê null.
-        composeTestRule.waitForIdle()
-        val lastRequest = checkNotNull(shadowOf(composeTestRule.activity).lastRequestedPermission)
-        val grantResult = if (concedida) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+    // Pedido interrompido antes de a pessoa responder: o retorno chega vazio, sem nenhuma permissão
+    // concedida -- não conta como concedido (findings.md).
+    @Test
+    fun `decisions0053 - pedido interrompido nao liga o acessorio`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+
+        iniciarSessaoEEsperarAsLigacoes()
+        responderPedidoDePermissaoDeBluetooth(RespostaAoPedido.INTERROMPIDA)
+
+        assertEquals(listOf(Ligacao.NFC_LIGADO), ligacoes)
+    }
+
+    // decisions/0053, ponto 3, terceiro caso: depois de uma recusa anterior, o pedido só sai pelo
+    // botão do aviso -- e, concedido, liga o acessório (decisions/0057, ponto 3). O aviso existe só
+    // enquanto a permissão não foi concedida: concedida, ele sai da tela.
+    @Test
+    fun `decisions0053 - com recusa anterior, o botao do aviso dispara o pedido e, concedido, liga o acessorio e tira o aviso da tela`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes(recusaAnteriorDaPermissao = true)
+        iniciarSessaoEEsperarAsLigacoes()
+
+        composeTestRule.onNodeWithText("Permitir Bluetooth").performClick()
+        assertEquals(requiredBluetoothPermissions().toList(), ultimoPedidoDePermissao()?.requestedPermissions?.toList())
+        responderPedidoDePermissaoDeBluetooth(RespostaAoPedido.CONCEDIDA)
+
+        assertEquals(listOf(Ligacao.NFC_LIGADO, Ligacao.ACESSORIO_LIGADO), ligacoes)
+        composeTestRule.onNodeWithText("Permitir Bluetooth").assertDoesNotExist()
+    }
+
+    // decisions/0057, ponto 4: o acessório ligado no retorno do pedido também se desfaz quando a
+    // sessão termina, antes da leitura por NFC.
+    @Test
+    fun `decisions0057 - acessorio ligado no retorno do pedido tambem se desfaz quando a sessao termina`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+        iniciarSessaoEEsperarAsLigacoes()
+        responderPedidoDePermissaoDeBluetooth(RespostaAoPedido.CONCEDIDA)
+
+        confirmarSaidaDaSessao()
+
+        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).assertIsDisplayed()
+        assertEquals(sessaoComAcessorioDoComecoAoFim, ligacoes)
+    }
+
+    // decisions/0057, ponto 1: os dois pares recebem a mesma instância de SessionViewModel como
+    // ouvinte -- a da sessão em jogo, que conta a peça lida pelo acessório como tentativa
+    // (EI-VAL-02), igual à lida pelo celular.
+    @Test
+    fun `decisions0057 - os dois pares recebem como ouvinte a mesma sessao, que conta a peca lida pelo acessorio`() {
+        grantBluetoothPermissions()
+        val ouvintes = mutableListOf<Any>()
+        var pecaDoAcessorio: PieceReadListener? = null
+        abrirMotorAppRegistrandoLigacoes(
+            aoLigarALeituraPorNfc = { peca, radio -> ouvintes.addAll(listOf(peca, radio)) },
+            aoLigarOAcessorio = { peca, conexao, radio ->
+                ouvintes.addAll(listOf(peca, conexao, radio))
+                pecaDoAcessorio = peca
+            },
+        )
+        iniciarSessaoEEsperarAsLigacoes()
+
+        composeTestRule.runOnIdle {
+            checkNotNull(pecaDoAcessorio).onPieceRead(etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao + 1))
+        }
+        confirmarSaidaDaSessao()
+
+        ouvintes.forEach { assertSame(ouvintes.first(), it) }
+        composeTestRule.onNodeWithText("Erros: 1").assertIsDisplayed()
+    }
+
+    private enum class RespostaAoPedido { CONCEDIDA, RECUSADA, INTERROMPIDA }
+
+    // Responde ao pedido que a sessão disparou ao começar (iniciarSessaoEEsperarAsLigacoes, antes).
+    private fun responderPedidoDePermissaoDeBluetooth(resposta: RespostaAoPedido) {
+        val pedido = checkNotNull(ultimoPedidoDePermissao())
+        val concedida = resposta == RespostaAoPedido.CONCEDIDA
+        // Concedida: o sistema marca a permissão como concedida antes de devolver o retorno.
+        if (concedida) grantBluetoothPermissions()
+        // Interrompida: o retorno chega vazio, sem permissão nenhuma respondida.
+        val permissoesRespondidas =
+            if (resposta == RespostaAoPedido.INTERROMPIDA) emptyArray<String>() else pedido.requestedPermissions
+        val resultado = if (concedida) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
         composeTestRule.activity.onRequestPermissionsResult(
-            lastRequest.requestCode,
-            lastRequest.requestedPermissions,
-            IntArray(lastRequest.requestedPermissions.size) { grantResult },
+            pedido.requestCode,
+            permissoesRespondidas,
+            IntArray(permissoesRespondidas.size) { resultado },
         )
         composeTestRule.waitForIdle()
     }
 
-    // Guarda activatedSession (MotorApp.kt): sem ela, trocar de sessão antes de o pedido de
-    // permissão responder chamaria onGameSessionDeactivated numa sessão que nunca chegou a chamar
-    // onGameSessionActivated -- MainActivity nunca teria chamado bindService, então unbindService
-    // (dentro de onGameSessionDeactivated) derrubaria o aplicativo de verdade. Pausar e sair da
-    // sessão pausada é o caminho mais curto de volta à Navegação com uma sessão já criada, sem
-    // passar pelo Resultado.
+    // decisions/0052, ponto 3: as ligações de leitura se desfazem em toda saída da tela de jogo --
+    // sair, terminar sem próximo evento, voltar à Navegação --, já na tela seguinte, sem esperar
+    // outra sessão começar. Com a permissão concedida, as duas se desfazem, na ordem inversa
+    // (decisions/0057, ponto 4).
     @Test
-    fun `decisions0053 - trocar de sessao com permissao pendente nao chama onGameSessionDeactivated`() {
-        var deactivated = false
+    fun `decisions0052 - confirmar a saida desfaz as ligacoes da sessao, ja no Resultado`() {
+        grantBluetoothPermissions()
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+        iniciarSessaoEEsperarAsLigacoes()
 
-        composeTestRule.setContent {
-            MotorApp(onGameSessionDeactivated = { deactivated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        pausarESairParaNavegacao()
-        abrirConfiguracaoEIniciarSessao()
-        composeTestRule.waitForIdle()
+        confirmarSaidaDaSessao()
 
-        assertFalse(deactivated)
+        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).assertIsDisplayed()
+        assertEquals(sessaoComAcessorioDoComecoAoFim, ligacoes)
     }
 
-    // Contraste da guarda acima: sessão já ativada (permissão concedida) chama
-    // onGameSessionDeactivated de verdade ao trocar de sessão -- sem este teste, o teste da guarda
-    // seria vácuo (nunca provaria que onGameSessionDeactivated é chamado em algum caso real).
     @Test
-    fun `decisions0053 - trocar de sessao ja ativada chama onGameSessionDeactivated`() {
-        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*requiredBluetoothPermissions())
-        var deactivated = false
+    fun `decisions0052 - terminar a sessao sem proximo evento desfaz as ligacoes da sessao, ja no Resultado`() {
+        grantBluetoothPermissions()
+        var ouvinteDePeca: PieceReadListener? = null
+        val ligacoes = abrirMotorAppRegistrandoLigacoes(aoLigarALeituraPorNfc = { peca, _ -> ouvinteDePeca = peca })
+        iniciarSessaoEEsperarAsLigacoes()
 
-        composeTestRule.setContent {
-            MotorApp(onGameSessionDeactivated = { deactivated = true })
-        }
-        abrirConfiguracaoEIniciarSessao()
-        pausarESairParaNavegacao()
-        abrirConfiguracaoEIniciarSessao()
-        composeTestRule.waitForIdle()
+        jogarAteOResumoDoUltimoEvento(checkNotNull(ouvinteDePeca))
+        composeTestRule.onNodeWithText("Ver resultado").performClick()
 
-        assertTrue(deactivated)
+        composeTestRule.onNodeWithTag(BACK_TO_NAVIGATION_BUTTON_TAG).assertIsDisplayed()
+        assertEquals(sessaoComAcessorioDoComecoAoFim, ligacoes)
     }
 
+    @Test
+    fun `decisions0052 - Sair da sessao, na Sessao pausada, desfaz as ligacoes da sessao, ja na Navegacao`() {
+        grantBluetoothPermissions()
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+        iniciarSessaoEEsperarAsLigacoes()
+
+        pausarESairParaNavegacao()
+
+        composeTestRule.onNodeWithText("Buscar").assertIsDisplayed()
+        assertEquals(sessaoComAcessorioDoComecoAoFim, ligacoes)
+    }
+
+    // A peça certa de cada posição, na ordem, lida pelo ouvinte da leitura por NFC -- cada acerto
+    // confirmado por toque (decisions/0032), cada evento com próximo evento continuado pro seguinte,
+    // até o resumo do último. A sessão cobre os eventos de exemplo, na ordem, cada um desde a
+    // primeira posição.
+    private fun jogarAteOResumoDoUltimoEvento(ouvinteDePeca: PieceReadListener) {
+        eventosDeExemplo.forEachIndexed { indice, evento ->
+            if (indice > 0) composeTestRule.onNodeWithText("Continuar").performClick()
+            for (posicao in primeiraPosicao..evento.frameCount) {
+                composeTestRule.runOnIdle { ouvinteDePeca.onPieceRead(etiquetaDo(evento.name, posicao)) }
+                composeTestRule.onNodeWithTag(ACKNOWLEDGEABLE_CONTENT_TAG).performClick()
+            }
+        }
+    }
+
+    // Guarda accessoryActivatedSession (MotorApp.kt): a sessão que deixa de existir com o pedido de
+    // permissão ainda sem resposta desliga só a leitura por NFC, nunca o acessório que ela nunca
+    // chegou a ligar (por que isso derrubaria o aplicativo: comentário da guarda, em MotorApp.kt). A
+    // sessão seguinte liga a leitura por NFC de novo.
+    @Test
+    fun `decisions0057 - sessao que termina com o pedido de permissao pendente desliga so a leitura por NFC, e a seguinte liga de novo`() {
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+        iniciarSessaoEEsperarAsLigacoes()
+
+        sairDaSessaoPausadaEIniciarOutra()
+
+        assertEquals(listOf(Ligacao.NFC_LIGADO, Ligacao.NFC_DESLIGADO, Ligacao.NFC_LIGADO), ligacoes)
+    }
+
+    // A sessão seguinte liga as duas leituras de novo, depois de a anterior desfazer as dela
+    // (decisions/0052, ponto 3; decisions/0057, ponto 4).
+    @Test
+    fun `decisions0057 - depois de uma sessao desfazer as duas ligacoes, a seguinte liga as duas de novo`() {
+        grantBluetoothPermissions()
+        val ligacoes = abrirMotorAppRegistrandoLigacoes()
+        iniciarSessaoEEsperarAsLigacoes()
+
+        sairDaSessaoPausadaEIniciarOutra()
+
+        assertEquals(
+            sessaoComAcessorioDoComecoAoFim + listOf(Ligacao.NFC_LIGADO, Ligacao.ACESSORIO_LIGADO),
+            ligacoes,
+        )
+    }
+
+    // Pausar e sair da sessão pausada: o caminho mais curto de volta à Navegação com uma sessão já
+    // criada, sem passar pelo Resultado.
     private fun pausarESairParaNavegacao() {
         composeTestRule.onNodeWithContentDescription("Pausar").performClick()
         composeTestRule.onNodeWithText("Sair da sessão").performClick()
+    }
+
+    private fun sairDaSessaoPausadaEIniciarOutra() {
+        pausarESairParaNavegacao()
+        iniciarSessaoEEsperarAsLigacoes()
     }
 }

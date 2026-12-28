@@ -220,6 +220,20 @@
   telas fica por baixo da barra do relógio, e parte dos textos sai
   escura sobre fundo escuro; pendências novas — ver
   [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
+- Separação entre a ligação da leitura por NFC e a do acessório por
+  Bluetooth com a sessão em jogo decidida, implementada e confirmada
+  num celular de verdade — a leitura por NFC deixa de depender da
+  permissão de Bluetooth, e toda saída da sessão desfaz a ligação da
+  leitura de peça com ela — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Achados: com a sessão pausada, a peça lida ainda conta como
+  tentativa; "Sair da sessão", na tela de sessão pausada, não pede
+  confirmação nem gera o relatório; girar o aparelho no meio de uma
+  sessão perde a sessão; uma peça lida no mesmo instante de um toque
+  na tela pode apagar um registro; e, no teste num celular de verdade,
+  o tempo sem tentativa vencido pausa a sessão sem nada mudar na tela;
+  pendências novas — ver
+  [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

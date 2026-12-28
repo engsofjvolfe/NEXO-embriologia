@@ -150,6 +150,22 @@ muda:
   `MainActivity`, o texto no indicador) continua como pendência própria
   em `tasks.md` -- esta ADR decide o desenho, não implementa.
 
+**Nota de acompanhamento — 27-12-2026:**
+
+*Resumo simples:* concedida a permissão de Bluetooth, esta decisão
+chamava a mesma função que também liga a leitura por NFC à sessão — por
+isso, sem a permissão, nem o NFC chegava nela.
+[decisions/0057](0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md)
+separa as duas ligações: a permissão passa a decidir só a do Bluetooth.
+
+*Detalhe técnico:* substituídos por decisions/0057: a assinatura
+completa de `MotorApp()` do ponto 1 (o parâmetro
+`shouldShowBluetoothPermissionRationale` continua, igual) e, no ponto 3,
+a função chamada com a permissão concedida —
+`onBluetoothAccessoryActivated`, no lugar de `onGameSessionActivated`.
+Continuam valendo: o ponto 2, a ordem de checagem do ponto 3 e o texto
+do ponto 4.
+
 ## Referências
 
 Fonte externa citada no Contexto, no formato definido pela norma ABNT

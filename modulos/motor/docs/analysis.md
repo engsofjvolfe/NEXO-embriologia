@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.40.0 |
-| Data | 27-12-2026 |
+| Versão | 0.41.0 |
+| Data | 28-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -1977,6 +1977,131 @@ mostrou problemas de tela, e a falta de um aviso levou a ler o código que liga 
 - Ao final, o aparelho ficou como antes: aplicativo desinstalado, pacote de teste apagado,
   depuração sem fio desconectada.
 
+### <a id="2026-12-27-implementacao-de-decisions-0057"></a>2026-12-27 — Implementação de decisions/0057: o retorno do pedido de permissão e até quando a sessão recebe a peça lida
+
+**Levou a:** [findings.md#2026-12-27-pedido-de-permissao-de-bluetooth-interrompido-contava-como-concedido](<findings.md#2026-12-27-pedido-de-permissao-de-bluetooth-interrompido-contava-como-concedido>)
+e [findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>)
+
+*Resumo simples:* ao separar a ligação da leitura por NFC da ligação do acessório por Bluetooth
+([decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>)), dois
+pontos vizinhos foram lidos com atenção: como o aplicativo entende a resposta do pedido de
+permissão de Bluetooth, e até quando uma sessão continua ligada à leitura de peça. O primeiro tinha
+um erro; o segundo, uma lacuna de desenho com a sessão pausada.
+
+*Detalhe técnico:*
+- Retorno do pedido: `MotorApp.kt` lia o mapa devolvido pelo pedido (`results.values.all { it }`).
+  Três fontes oficiais, cada uma lida na própria fonte e cobrindo um passo:
+  1. Referência de `ActivityCompat.OnRequestPermissionsResultCallback` (Android Developers,
+     `developer.android.com`, acesso em 27 dez. 2026): "It is possible that the permissions
+     request interaction with the user is interrupted. In this case you will receive empty
+     permissions and results arrays which should be treated as a cancellation" — em tradução
+     livre, o pedido pode ser interrompido, e aí as duas listas chegam vazias, a tratar como
+     cancelamento.
+  2. Código-fonte de `ActivityResultContracts.RequestMultiplePermissions` (AndroidX,
+     `android.googlesource.com`, ramo `androidx-main`, acesso em 27 dez. 2026): `parseResult` monta
+     o mapa com `permissions.filterNotNull().zip(grantState).toMap()` — duas listas vazias dão
+     mapa vazio.
+  3. Referência de `all` na biblioteca padrão do Kotlin (`kotlinlang.org`, acesso em 27 dez.
+     2026): "if the map contains no entries, the function returns `true`" — sobre um mapa vazio,
+     `all` devolve verdadeiro.
+  Juntas, as três mostram que um pedido interrompido ligava o acessório sem permissão nenhuma. A
+  checagem já usada antes do pedido (`hasBluetoothPermissions`) responde certo também no retorno
+  dele — sem alternativa real a comparar, por isso sem ADR.
+- Até quando a sessão recebe a peça: com a leitura por NFC ligada sem depender da permissão de
+  Bluetooth, ela segue a mesma `activeSession` que o acessório — por isso lidos, em `MotorApp.kt`,
+  os pontos onde `activeSession` muda
+  ([decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), ponto
+  3), `onPieceRead` (`SessionViewModel.kt`) e `recordAttempt`
+  (`core/session/SessionTransitions.kt`). O que a leitura mostrou sobre a sessão pausada: achado em
+  [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>),
+  não repetido aqui; sobre as saídas da sessão, a
+  [entrada seguinte](<#2026-12-28-codigo-anterior-a-decisions-0057-saidas-da-sessao-e-pontos-vizinhos>).
+- Testes: cada asserção nasce de um ponto de decisions/0057, de
+  [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>), de
+  decisions/0052 ou de decisions/0018, citado no próprio teste, e confere um efeito visível — a
+  sequência das quatro ligações e a mesma sessão recebendo as duas leituras (`MotorAppTest.kt`); a
+  peça encostada ou notificada pelo acessório que chega ao ouvinte, o estado do NFC avisado e o
+  vínculo do `Service` (`MainActivityTest.kt`); a peça encostada que chega ao Resultado, pela
+  `MainActivity` de verdade (`MainActivityMotorAppTest.kt`); a lista de permissões de cada versão do
+  Android (`BluetoothPermissionsTest.kt`) —, nunca um valor interno.
+- Suíte: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --rerun-tasks`, `BUILD
+  SUCCESSFUL`, antes e depois da mudança.
+
+### <a id="2026-12-28-codigo-anterior-a-decisions-0057-saidas-da-sessao-e-pontos-vizinhos"></a>2026-12-28 — Código anterior a decisions/0057: as saídas da sessão e três pontos vizinhos
+
+**Levou a:** [findings.md#2026-12-28-depois-de-sair-ou-de-terminar-a-sessao-continuava-recebendo-a-peca-lida](<findings.md#2026-12-28-depois-de-sair-ou-de-terminar-a-sessao-continuava-recebendo-a-peca-lida>),
+[findings.md#2026-12-28-a-peca-lida-por-nfc-chega-a-sessao-fora-da-linha-principal-do-aplicativo](<findings.md#2026-12-28-a-peca-lida-por-nfc-chega-a-sessao-fora-da-linha-principal-do-aplicativo>),
+[findings.md#2026-12-28-girar-o-aparelho-no-meio-de-uma-sessao-perde-a-sessao](<findings.md#2026-12-28-girar-o-aparelho-no-meio-de-uma-sessao-perde-a-sessao>)
+e [findings.md#2026-12-28-sair-da-sessao-na-sessao-pausada-nao-pede-confirmacao-nem-gera-o-relatorio](<findings.md#2026-12-28-sair-da-sessao-na-sessao-pausada-nao-pede-confirmacao-nem-gera-o-relatorio>)
+
+*Resumo simples:* quatro pontos do código que já existia antes desta tarefa, todos ligados a como
+a peça lida chega à sessão e a quando a sessão termina, foram conferidos contra os documentos
+aprovados e contra fontes oficiais do Android, lidas na própria fonte. Um quinto ponto, conferido
+do mesmo jeito, não se confirmou.
+
+*Detalhe técnico:*
+- Saídas da sessão:
+  [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>),
+  Decisão, ponto 3, já fixa que a ligação se desfaz em "toda saída da tela de jogo (sair, terminar
+  sem próximo evento, voltar à Navegação)". Só o tempo na Sessão pausada fica sem regra, porque
+  "Retomar" depende da sessão em memória. Onde o código de decisions/0052 divergia dessa regra:
+  achado em findings.md.
+- Linha de execução da peça lida — três fontes oficiais, lidas na própria fonte (acesso em 28 dez.
+  2026):
+  1. `NfcActivityManager.java` (Android Open Source Project, `packages/modules/Nfc`, ramo `main`):
+     "public final class NfcActivityManager extends IAppCallback.Stub"; `onTagDiscovered` chama
+     "callback.onTagDiscovered(tag);" direto, sem `Handler`.
+  2. Guia de AIDL (Android Developers): "Calls from a remote process are dispatched from a thread
+     pool the platform maintains inside your own process. Be prepared for incoming calls from unknown
+     threads, with multiple calls happening at the same time." — em tradução livre, a chamada vinda
+     de outro processo chega por um conjunto de linhas de execução do próprio aplicativo, nunca
+     garantidamente pela principal.
+  3. Referência de `BluetoothDevice` (Android Developers), parâmetro `handler` de `connectGatt`: "If
+     `null`, callbacks will happen on an un-specified background thread". A versão de três
+     parâmetros, a usada em `BleAccessoryService`, não diz nada sobre linha de execução.
+  As duas primeiras, juntas, mostram que o retorno do modo leitor de NFC chega fora da linha
+  principal; a terceira deixa o caminho do acessório provável, sem confirmação na fonte.
+- Tela recriada: lidos `AndroidManifest.xml`, `MotorApp.kt`, `SessionViewModel.kt` e
+  `SessionConfigurationBuilder.kt` (`idleThresholdMillisFrom`) — o encadeamento completo está no
+  achado.
+- "Sair da sessão" na Sessão pausada: lidos `PausedSessionScreen.kt` e `MotorApp.kt`, conferidos
+  contra EI-PAU-03/EI-PAU-04 e DA-RET-14/DA-RET-15;
+  [decisions/0040](<../decisions/0040-mecanismo-de-navegacao-entre-telas-do-motor.md>) só decide o
+  mecanismo de troca de tela, sem tratar de confirmação nem de relatório.
+- Não confirmado: dois toques seguidos em "Permitir Bluetooth" fariam o cancelamento do segundo
+  pedido consumir a resposta do primeiro. Código-fonte de `ActivityResultRegistry.kt` (AndroidX,
+  ramo `androidx-main`, acesso em 28 dez. 2026): "private val launchedKeys =
+  mutableListOf<String>()" — cada lançamento acrescenta uma ocorrência (`launchedKeys.add(key)`) e
+  cada resposta tira uma (`launchedKeys.remove(key)`), então a resposta do primeiro pedido ainda
+  chega ao retorno. Sem achado.
+
+### <a id="2026-12-28-ociosidade-numa-sessao-real-sem-nada-mudar-na-tela"></a>2026-12-28 — Ociosidade numa sessão real: a sessão marcada como pausada sem nada mudar na tela
+
+**Levou a:** [findings.md#2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo](<findings.md#2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo>)
+
+*Resumo simples:* numa sessão real, jogada num celular de verdade, o Resultado mostrou uma pausa,
+sem o botão de pausar ter sido tocado. O registro da própria sessão mostrou que foi a ociosidade —
+e que, depois dela, a tela de jogo continuou igual e a peça seguinte contou como tentativa. A
+leitura do código explica por quê.
+
+*Detalhe técnico:*
+- Sessão: no mesmo celular do
+  [teste de 27-12-2026](<#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>)
+  (Samsung Galaxy S21 FE, Android 16), com um pacote de conteúdo de teste de um evento só, "Tempo
+  de ociosidade" de 600 segundos e o botão de pausar sem ser tocado. A tela não foi acompanhada o
+  tempo todo. Resultado: "Erros: 1", "Pulos: 0", "Pausas: 1".
+- Registro da sessão: a cópia escondida do relatório (`relatorio-pendente.json`, área privada do
+  aplicativo, copiada com `adb exec-out run-as`) tem dois acontecimentos — `WentIdle` às 15:23:30,
+  600 segundos depois do começo da sessão, sem nenhuma tentativa até ali; e `AttemptRejected` às
+  15:27:23, a peça encostada (um cartão de aproximação, sem relação com as peças do pacote).
+- Registro do aparelho (`adb logcat`, `PowerManagerService`): a tela apagou sozinha às 15:24:17,
+  por tempo sem uso (`screenOffTimeout=600000`) — 47 segundos depois da ociosidade, então a pausa
+  veio dela, não da tela apagando —, e acendeu às 15:27:18.
+- Captura de tela (`adb exec-out screencap`) de 15:27: a tela de jogo, com a negativa "Essa peça
+  não é a próxima da sequência.", não a Sessão pausada.
+- Lidos então [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>),
+  `SessionViewModel.kt` e `MotorApp.kt`: o que mostram está no achado, não repetido aqui.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -2026,5 +2151,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.38.0 | 20-12-2026 | Acrescentadas duas investigações: comparação com implementação paralela da mesma pendência numa branch diferente (padrão de interação da janela de formato adotado, lista de dado e aviso de saída mantidos); remoção de dois commits de configuração de ganchos, fora do escopo desta tarefa, do histórico desta branch. | Implementação de [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>) |
 | 0.39.0 | 21-12-2026 | Acrescentada a releitura da lacuna deixada por `decisions/0054` contra `EI-REG-05`/`EI-REG-06` — texto de `EI-REG-06` lido no singular (reabrir a sessão mais recente, não histórico de várias), preocupação de privacidade já coberta por regra existente, mecanismo de guarda escondida já testado em `decisions/0046`, nenhuma pesquisa externa necessária. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.40.0 | 27-12-2026 | Acrescentadas duas investigações: a pesquisa sobre a peça lida com a referência à mostra, feita a partir dos documentos aprovados — tentativa de verdade, nunca só um gesto que dispensa a referência; dois pontos vizinhos sem decisão viram pendência própria; protótipo navegável parado no mesmo ponto —; e o teste num aparelho de verdade, com a leitura do código que liga o NFC à sessão. Acrescentada a convenção dos códigos citados no documento. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" |
+| 0.41.0 | 28-12-2026 | Acrescentadas três investigações: a feita na implementação de decisions/0057 — o retorno do pedido de permissão de Bluetooth, conferido em três fontes oficiais, e até quando a sessão recebe a peça lida —; a do código anterior a ela — as saídas da sessão, já com regra em decisions/0052, e três pontos vizinhos (linha de execução da peça lida, tela recriada, "Sair da sessão" na Sessão pausada), com as fontes oficiais lidas —; e a da ociosidade vista numa sessão real, num celular de verdade, que marca a sessão como pausada sem nada mudar na tela. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

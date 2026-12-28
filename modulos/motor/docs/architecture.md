@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.71.0 |
-| Data | 27-12-2026 |
+| Versão | 0.72.0 |
+| Data | 28-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -689,17 +689,36 @@ mesmo ciclo de vida do modo leitor, já que ler NFC só faz sentido com a
 e Bluetooth), com fonte oficial pra cada um:
 [decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>).
 
-`MainActivity` vincula o `BleAccessoryService` e chama
-`startScanAndConnect()`/`disconnect()` ao ativar/desativar uma sessão
-de jogo, nunca em `onStart`/`onStop` — motivo completo:
-[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
-Quem recebe os três ouvintes do `Service` vinculado (`PieceReadListener`,
-`ConnectionStateListener`, `RadioStateListener`) é o `SessionViewModel`
-da sessão em curso, via `MotorApp()` — mecanismo completo na seção
+`MainActivity` entrega a `MotorApp()` quatro funções de ligação, métodos
+dela mesma — `internal`, não `private`, pra o teste de `MainActivity`
+chamar cada uma direto, sem montar uma sessão pela tela:
+
+- `activateNfcReading`/`deactivateNfcReading` (leitura por NFC): a
+  ativação grava os dois ouvintes recebidos em
+  `pieceReadListener`/`radioStateListener` e avisa na hora o estado
+  atual do NFC; a desativação volta os dois pra `null`.
+- `activateBluetoothAccessory`/`deactivateBluetoothAccessory` (acessório
+  por Bluetooth): a ativação guarda os três ouvintes recebidos
+  (`PieceReadListener`, `ConnectionStateListener`, `RadioStateListener`),
+  separados dos dois da leitura por NFC, e vincula o
+  `BleAccessoryService` — vinculado, repassa os três a ele e chama
+  `startScanAndConnect()`; a desativação tira os três do `Service`,
+  chama `disconnect()` e desvincula. Nunca em `onStart`/`onStop`.
+
+Quem recebe os ouvintes das duas leituras é o `SessionViewModel` da
+sessão em curso; quando `MotorApp()` chama cada par, e a checagem de
+permissão do par do acessório, na seção
 ["Ponto de entrada real (MotorApp)", abaixo](#ponto-de-entrada-real-motorapp).
+Motivo do vínculo só na ativação:
+[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>);
+da separação entre as duas leituras:
+[decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>).
 
 Ferramenta de teste: Robolectric + JUnit 4
-([decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>)).
+([decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>)). A entrega das funções
+de ligação a `MotorApp()` é conferida com a `MainActivity` de verdade aberta pelo teste
+(`createAndroidComposeRule<MainActivity>()`) —
+[decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>).
 
 #### Pacote `report` — desenho interno
 
@@ -969,8 +988,10 @@ aviso de peça lida (NFC ou Bluetooth) até a sessão em jogo de verdade.
 [decisions/0020](<../decisions/0020-ligacao-entre-leitura-de-peca-e-a-tela.md>)
 e
 [decisions/0022](<../decisions/0022-conteudo-do-estado-exposto-pelo-viewmodel.md>):
-`app/ui/SessionViewModel.kt` implementa `PieceReadListener` e
-`ConnectionStateListener` — `MainActivity` (ou o que vier a
+`app/ui/SessionViewModel.kt` implementa `PieceReadListener`,
+`ConnectionStateListener` e `RadioStateListener` (este último, de
+[decisions/0044](<../decisions/0044-deteccao-de-nfc-bluetooth-desligado-no-aparelho.md>))
+— `MainActivity` (ou o que vier a
 substituí-la) continua gerenciando a leitura de NFC e a ligação com
 `BleAccessoryService`, só repassando cada aviso pro `ViewModel` por
 função direta, nunca por referência à tela ou ao `Service` — e expõe
@@ -1145,9 +1166,7 @@ mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada e
 (`navigationSelectionFor`, `NavigationSelection`, decisions/0048)
 e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
-Duas limitações explícitas seguem, não escondidas atrás de dado de exemplo silencioso — duas outras
-(`SessionViewModel` nunca instanciado dentro de `MotorApp()`; `AppScreen.Consent` com texto fixo)
-já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
+Duas limitações explícitas seguem, não escondidas atrás de dado de exemplo silencioso:
 
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
@@ -1159,12 +1178,11 @@ já foram resolvidas, a segunda nesta mesma tarefa, ver abaixo:
   completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
   registrado como pendência em [`tasks.md`](tasks.md).
-- **Sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão.**
-  `onGameSessionActivated` grava os ouvintes de `MainActivity` — inclusive o de peça lida, o único
-  que o NFC usa — na mesma chamada que vincula o `BleAccessoryService`, e só é chamado com a
-  permissão concedida; o "caminho por NFC continua intacto", descrito mais abaixo, vale pro
-  desenho, ainda não pro código. Achado completo em
-  [findings.md](<findings.md#2026-12-27-sem-a-permissao-de-bluetooth-a-leitura-por-nfc-nao-chega-na-sessao>);
+- **Com a sessão pausada, a peça lida continua chegando à sessão.** Depois de pausar, a sessão segue
+  existindo na memória do aplicativo — é ela que "Retomar" continua, sem fechar o aplicativo —, e as
+  duas ligações de leitura seguem ligadas a ela: cada peça lida na Sessão pausada ainda chega ao
+  `SessionViewModel`, que a registra como tentativa. Achado completo em
+  [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>);
   registrado como pendência em [`tasks.md`](tasks.md).
 
 `AppScreen.Consent` passa a carregar a `ContentInstance` escolhida, nos dois pontos que levam a essa
@@ -1207,21 +1225,39 @@ repetidos aqui:
 [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e
 [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>).
 
-`MotorApp()` recebe dois parâmetros novos (`onGameSessionActivated`, `onGameSessionDeactivated`),
-chamados a partir da existência de `activeSession` — mecanismo e motivo completo em
-[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>).
+`MotorApp()` recebe dois pares de parâmetros, um por leitura, os dois entregando o
+`SessionViewModel` da sessão em curso como ouvinte: `onGameSessionActivated`/
+`onGameSessionDeactivated` (leitura por NFC), chamados assim que `activeSession` passa a existir e
+quando ela deixa de existir, com ou sem a permissão de Bluetooth; e
+`onBluetoothAccessoryActivated`/`onBluetoothAccessoryDeactivated` (acessório por Bluetooth),
+chamados só com a permissão concedida (parágrafo seguinte) e desfeitos antes do par do NFC. O que
+cada função faz em `MainActivity`: seção
+["Pacote `connectivity`", acima](#pacote-connectivity--desenho-interno). `activeSession` deixa de
+existir em toda saída da sessão — saída confirmada, fim sem próximo evento e "Sair da sessão" na
+Sessão pausada —, e as duas ligações se desfazem junto com ela, já na troca pra tela seguinte.
+Ligação do rádio à sessão, e as saídas em que ela se desfaz:
+[decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), ponto 3;
+separação em dois pares:
+[decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>).
 
-Antes de chamar `onGameSessionActivated`, `MotorApp()` checa `hasBluetoothPermissions` — faltando a
-permissão, um terceiro parâmetro (`shouldShowBluetoothPermissionRationale`) decide se dispara o
-pedido do sistema direto (primeira vez) ou mostra uma frase curta explicando o motivo antes do
-pedido (depois de uma recusa anterior); recusada de novo, o caminho por Bluetooth simplesmente não
-ativa, e o caminho por NFC continua intacto. Essa explicação mora numa camada própria dentro do
+Antes de chamar `onBluetoothAccessoryActivated`, `MotorApp()` checa `hasBluetoothPermissions` —
+faltando a permissão, um terceiro parâmetro (`shouldShowBluetoothPermissionRationale`) decide se
+dispara o pedido do sistema direto (primeira vez) ou mostra uma frase curta explicando o motivo
+antes do pedido (depois de uma recusa anterior); recusada de novo, o caminho por Bluetooth
+simplesmente não ativa. Essa
+explicação mora numa camada própria dentro do
 `Box` de `SessionGameScreen` (dois parâmetros novos,
 `bluetoothPermissionRationaleVisible`/`onRequestBluetoothPermission`), visível independente de qual
 `SessionScreen` está em tela no momento -- nunca amarrada a `AwaitingAttempt` especificamente, já
 que o pedido acontece assim que a sessão começa a existir, antes mesmo de a tela chegar lá.
 Mecanismo completo, com pesquisa em fonte oficial:
 [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
+
+No retorno do pedido de permissão, quem decide se o acessório liga é a mesma
+`hasBluetoothPermissions` usada antes dele — nunca o resultado devolvido pelo próprio pedido, que
+chega vazio quando o pedido é interrompido antes de a pessoa responder e, vazio, passaria por
+concedido. Achado completo em
+[findings.md](<findings.md#2026-12-27-pedido-de-permissao-de-bluetooth-interrompido-contava-como-concedido>).
 
 Nenhum dado de conteúdo (nome de instância, tema, evento) é declarado dentro de `MotorApp.kt` —
 o arquivo chama cinco funções (`conteudoInicialDe*()`) sem saber de onde vem a resposta; cada tipo
@@ -1234,8 +1270,11 @@ uma posição de início); numa build de produção, devolvem sempre vazio/neutr
 aplicativo, hoje, não tem nenhum jeito real de carregar conteúdo importado, sem esconder isso
 atrás de um exemplo silencioso.
 
-Ferramenta de teste: Robolectric + `createComposeRule()`, mesma de toda tela em Compose
-([decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>)).
+Ferramenta de teste: Robolectric, mesma de toda tela em Compose
+([decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>)), com a tela de fundo
+genérica aberta ao teste (`createAndroidComposeRule<ComponentActivity>()`), que confere e responde o
+pedido de permissão de Bluetooth —
+[decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>).
 
 #### Esqueleto mínimo e versões de build
 
@@ -1459,5 +1498,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.69.0 | 21-12-2026 | Pacote `report` ganha `PendingReport` (core) e `PendingReportFile` (app) — cópia automática e escondida do relatório mais recente, na área privada do aplicativo. Seção "Ponto de entrada real (MotorApp)" estendida: abertura do app passa a checar também um relatório pendente, depois da checagem de sessão pausada, abrindo direto em `AppScreen.Result` quando existir; tabela de encadeamento ganha as duas chamadas a `deletePendingReport`. | Resolução de [decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.70.0 | 22-12-2026 | Pacote `report`: `PendingReport` guarda o registro da sessão (instância, configuração, acontecimentos) em vez do texto pronto, gravado e lido pelo mesmo código da sessão pausada; `SessionConfiguration`/`EventConfiguration` ganham `@Serializable`; acrescentadas três funções de contagem pra tela de Resultado; `ReportFileWriter.kt` descrito avisando arquivo escrito só depois de escrever; a introdução da API do lado `core` ganha `SessionConfigurationBuilder.kt` como quem monta a configuração da sessão; parágrafo da cópia escondida reduzido a ponteiro pra "Ponto de entrada real (MotorApp)". "Ligação com o núcleo do motor": `onExitConfirmed` entrega o registro em vez do texto pronto, e `SessionViewModel` deixa de contar e de montar texto de relatório. "Ponto de entrada real (MotorApp)": o resumo da seção ganha a reabertura do Resultado guardado; `AppScreen.Result` ganha o registro, gravado como cópia escondida antes de o estado retomável ser apagado, e fica sem ele quando não existe `SessionViewModel` reconstruído; a tabela de encadeamento ganha a linha de exportar/compartilhar e muda quando a cópia é apagada; a limitação de retomar sessão pausada deixa de dizer que a `SessionConfiguration` nunca é gravada. | Resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.71.0 | 27-12-2026 | Seção "Ligação com o núcleo do motor" ganha o tratamento da peça lida com a referência à mostra — vira tentativa pelo mesmo caminho de "aguardando tentativa", recomeça o relógio de ociosidade, nenhuma das duas situações avança por toque —, com ponteiro pra pendência da peça lida com outra situação da tela de jogo à mostra. Seção "Ponto de entrada real (MotorApp)" ganha a segunda limitação explícita: sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) |
+| 0.72.0 | 28-12-2026 | Seção "Pacote `connectivity`": as quatro funções de ligação de `MainActivity` ganham nome e o que cada uma faz, uma por leitura — o vínculo com o `BleAccessoryService` passa a acontecer na ativação do acessório por Bluetooth; a ferramenta de teste ganha a conferência da entrega dessas funções com a `MainActivity` de verdade (decisions/0058). Seção "Ligação com o núcleo do motor": a lista das interfaces que `SessionViewModel` implementa ganha `RadioStateListener` (decisions/0044). Seção "Ponto de entrada real (MotorApp)": `MotorApp()` passa a ter dois pares de parâmetros, um por leitura — NFC ligado assim que a sessão existe, acessório por Bluetooth só com a permissão concedida —, e a checagem de permissão passa a valer só pro par do acessório, a mesma antes do pedido e no retorno dele; `activeSession` deixa de existir em toda saída da sessão (saída confirmada, fim sem próximo evento, "Sair da sessão" na Sessão pausada), desfazendo as duas ligações; a frase que abre a lista de limitações deixa de citar as duas já resolvidas antes (`SessionViewModel` nunca instanciado dentro de `MotorApp()`, `AppScreen.Consent` com texto fixo); a limitação sobre o NFC sem a permissão de Bluetooth sai da lista, e entra outra: com a sessão pausada, a peça lida continua chegando à sessão; a ferramenta de teste de `MotorApp()` passa a ser a tela de fundo genérica aberta ao teste (decisions/0058). | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

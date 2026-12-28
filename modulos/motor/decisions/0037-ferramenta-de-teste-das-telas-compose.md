@@ -98,6 +98,18 @@ resto do módulo. As duas dependências do ponto 3 entram em `gradle/libs.versio
 `app/build.gradle.kts` no mesmo passo em que o primeiro teste de tela é escrito, logo depois desta
 ADR — não como pendência separada em `tasks.md`.
 
+**Nota de acompanhamento — 28-12-2026:**
+
+*Resumo simples:* dois testes montam a tela de outro jeito que o ponto 2 diz: o do aplicativo
+inteiro, que precisa ver e responder o pedido de permissão de Bluetooth, e o da ligação real com a
+tela de entrada do aplicativo. [decisions/0058](0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md)
+decide os dois; pra uma tela testada sozinha, o ponto 2 continua valendo.
+
+*Detalhe técnico:* substituído por decisions/0058, só pra `MotorAppTest.kt`
+(`createAndroidComposeRule<ComponentActivity>()`) e `MainActivityMotorAppTest.kt`
+(`createAndroidComposeRule<MainActivity>()`): o "nunca `createAndroidComposeRule<Activity>()`" do
+ponto 2. Continuam valendo: os pontos 1, 3, 4 e 5, e o ponto 2 pra todo teste de tela isolada.
+
 ## Referências
 
 Fontes externas consultadas para embasar esta decisão, no formato definido pela norma ABNT NBR 6023

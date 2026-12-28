@@ -201,9 +201,11 @@ private fun launchScreenFor(context: Context): AppScreen {
 
 @Composable
 fun MotorApp(
-    onGameSessionActivated: (PieceReadListener, ConnectionStateListener, RadioStateListener) -> Unit = { _, _, _ -> },
+    onGameSessionActivated: (PieceReadListener, RadioStateListener) -> Unit = { _, _ -> },
     onGameSessionDeactivated: () -> Unit = {},
     shouldShowBluetoothPermissionRationale: () -> Boolean = { false },
+    onBluetoothAccessoryActivated: (PieceReadListener, ConnectionStateListener, RadioStateListener) -> Unit = { _, _, _ -> },
+    onBluetoothAccessoryDeactivated: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -230,51 +232,70 @@ fun MotorApp(
     }
 
     // decisions/0052: enquanto activeSession existir, o SessionViewModel (já implementa as três
-    // interfaces) é quem recebe cada aviso de peça lida/estado de conexão/rádio -- troca de sessão
-    // ou saída da tela de jogo (ambas mudam ou zeram activeSession) sempre passam por onDispose
-    // antes de um onGameSessionActivated novo, nunca os dois ouvintes ativos ao mesmo tempo.
+    // interfaces) é quem recebe cada aviso de peça lida/estado de conexão/rádio -- trocar de sessão
+    // ou zerar activeSession sempre passa por onDispose antes de uma ativação nova, nunca os
+    // ouvintes de duas sessões ativos ao mesmo tempo.
     //
-    // decisions/0053: onGameSessionActivated só é chamado depois que a permissão de Bluetooth já
-    // está concedida -- faltando ela, dispara o pedido direto (primeira vez) ou mostra a
+    // decisions/0057: duas ligações separadas, uma por leitura, as duas entregando a mesma
+    // instância de SessionViewModel. A da leitura por NFC (onGameSessionActivated) acontece assim
+    // que a sessão existe, sem depender de permissão nenhuma. A do acessório por Bluetooth
+    // (onBluetoothAccessoryActivated) segue a checagem de decisions/0053: só com a permissão de
+    // Bluetooth concedida -- faltando ela, dispara o pedido direto (primeira vez) ou mostra a
     // explicação antes (depois de uma recusa anterior, shouldShowBluetoothPermissionRationale).
-    // activatedSession guarda qual sessão de fato chegou a chamar onGameSessionActivated, pra
-    // onDispose nunca chamar onGameSessionDeactivated numa sessão cuja ativação ficou pendente --
-    // sem onGameSessionActivated, MainActivity nunca chamou bindService, então desvincular
-    // (unbindService, dentro de onGameSessionDeactivated) derrubaria o aplicativo de verdade.
-    var activatedSession by remember { mutableStateOf<ActiveSession?>(null) }
+    // accessoryActivatedSession guarda qual sessão de fato chegou a chamar
+    // onBluetoothAccessoryActivated, pra onDispose nunca chamar onBluetoothAccessoryDeactivated numa
+    // sessão cujo acessório não chegou a ser ativado (pedido pendente ou recusado) -- sem
+    // onBluetoothAccessoryActivated, MainActivity nunca chamou bindService, então desvincular
+    // (unbindService, dentro de onBluetoothAccessoryDeactivated) derrubaria o aplicativo de verdade.
+    var accessoryActivatedSession by remember { mutableStateOf<ActiveSession?>(null) }
     var bluetoothPermissionRationaleVisible by remember { mutableStateOf(false) }
 
-    fun activateGameSession(session: ActiveSession) {
-        onGameSessionActivated(session.viewModel, session.viewModel, session.viewModel)
-        activatedSession = session
+    // decisions/0053, ponto 3: o acessório liga só com a permissão de Bluetooth concedida -- a
+    // regra num lugar só, usada antes do pedido e no retorno dele. Devolve se ligou.
+    fun activateBluetoothAccessoryIfPermitted(session: ActiveSession): Boolean {
+        if (!hasBluetoothPermissions(context)) return false
+        onBluetoothAccessoryActivated(session.viewModel, session.viewModel, session.viewModel)
+        accessoryActivatedSession = session
         bluetoothPermissionRationaleVisible = false
+        return true
     }
 
+    // O retorno do pedido decide pela mesma regra de antes dele, nunca pelo mapa devolvido pelo
+    // próprio pedido -- um pedido interrompido devolve o mapa vazio, que passaria por concedido
+    // (findings.md).
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { results ->
-        val session = activeSession
-        if (session != null && results.values.all { it }) {
-            activateGameSession(session)
-        }
+    ) { _ ->
+        activeSession?.let { activateBluetoothAccessoryIfPermitted(it) }
     }
+
+    // Único lugar que dispara o pedido do sistema: direto, na primeira vez; pelo botão da
+    // explicação, depois de uma recusa anterior (decisions/0053, ponto 3).
+    fun requestBluetoothPermission() = bluetoothPermissionLauncher.launch(requiredBluetoothPermissions())
 
     DisposableEffect(activeSession) {
         val session = activeSession
-        when {
-            session == null -> Unit
-            hasBluetoothPermissions(context) -> activateGameSession(session)
-            shouldShowBluetoothPermissionRationale() -> bluetoothPermissionRationaleVisible = true
-            else -> bluetoothPermissionLauncher.launch(requiredBluetoothPermissions())
+        if (session != null) {
+            onGameSessionActivated(session.viewModel, session.viewModel)
+            if (!activateBluetoothAccessoryIfPermitted(session)) {
+                if (shouldShowBluetoothPermissionRationale()) {
+                    bluetoothPermissionRationaleVisible = true
+                } else {
+                    requestBluetoothPermission()
+                }
+            }
         }
         onDispose {
-            // session != null é obrigatório aqui -- com os dois nulos (a própria primeira
-            // composição, antes de qualquer sessão existir), "activatedSession === session" seria
-            // null === null, verdadeiro por acaso, chamando onGameSessionDeactivated() sem nenhuma
-            // sessão real de verdade.
-            if (session != null && activatedSession === session) {
+            // decisions/0057, ponto 4: ordem inversa da ativação -- primeiro o acessório, se
+            // ativado; depois a leitura por NFC. session != null é obrigatório aqui -- com os dois
+            // nulos (a própria primeira composição, antes de qualquer sessão existir),
+            // "accessoryActivatedSession === session" seria null === null, verdadeiro por acaso.
+            if (session != null) {
+                if (accessoryActivatedSession === session) {
+                    onBluetoothAccessoryDeactivated()
+                    accessoryActivatedSession = null
+                }
                 onGameSessionDeactivated()
-                activatedSession = null
             }
             bluetoothPermissionRationaleVisible = false
         }
@@ -285,12 +306,15 @@ fun MotorApp(
     // próximo evento), nunca duplicado entre eles. onExitConfirmed (decisions/0023) entrega o
     // registro da sessão (decisions/0056) antes de limpar o estado retomável -- gravado ali mesmo
     // como cópia escondida na área privada do aplicativo, nunca na pasta pública (decisions/0055),
-    // e levado pra tela de Resultado dentro da própria AppScreen.Result.
+    // e levado pra tela de Resultado dentro da própria AppScreen.Result. decisions/0052, ponto 3:
+    // sair e terminar são saídas da tela de jogo -- a sessão deixa de existir aqui, e as ligações
+    // de leitura dela se desfazem junto (onDispose, acima).
     fun finishSessionAndShowResult(session: ActiveSession) {
         session.viewModel.onExitConfirmed { report ->
             savePendingReport(pendingReportFile(context), report)
             current = AppScreen.Result(report)
         }
+        activeSession = null
     }
 
     when (val screen = current) {
@@ -302,6 +326,8 @@ fun MotorApp(
             },
             onExitRequested = {
                 deleteSessionState(pausedSessionFile(context))
+                // decisions/0052, ponto 3: sair da sessão desfaz as ligações de leitura dela.
+                activeSession = null
                 current = AppScreen.Navigation
             },
         )
@@ -459,9 +485,7 @@ fun MotorApp(
                     },
                     readFrameImage = { path -> readStoredFrameImage(context, session.instanceName, path) },
                     bluetoothPermissionRationaleVisible = bluetoothPermissionRationaleVisible,
-                    onRequestBluetoothPermission = {
-                        bluetoothPermissionLauncher.launch(requiredBluetoothPermissions())
-                    },
+                    onRequestBluetoothPermission = ::requestBluetoothPermission,
                 )
             } else {
                 SessionGameScreen(
@@ -504,10 +528,7 @@ fun MotorApp(
                 onExitWithoutExportingConfirmed = {
                     if (screen.reopenedAtLaunch) discardPendingReport()
                 },
-                onBackToNavigation = {
-                    activeSession = null
-                    current = AppScreen.Navigation
-                },
+                onBackToNavigation = { current = AppScreen.Navigation },
             )
         }
     }

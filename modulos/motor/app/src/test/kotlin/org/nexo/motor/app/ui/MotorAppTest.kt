@@ -1,6 +1,7 @@
 package org.nexo.motor.app.ui
 
 import android.content.pm.PackageManager
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
@@ -43,6 +44,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Duration
+import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -451,7 +454,7 @@ class MotorAppTest {
         composeTestRule.waitForReferenceImage()
 
         composeTestRule.runOnIdle {
-            checkNotNull(ouvinteDePeca).onPieceRead(etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao + 1))
+            checkNotNull(ouvinteDePeca).onPieceRead(pecaErradaNoComecoDaSessao())
         }
 
         composeTestRule.onNodeWithTag(REFERENCE_IMAGE_TAG).assertDoesNotExist()
@@ -469,6 +472,75 @@ class MotorAppTest {
             .eventNamed(nomeDoEvento)
             .frames[posicao - 1]
             .tagId
+
+    // Peças do começo da sessão, que começa na primeira posição do primeiro evento (EI-SES-02): a
+    // certa, e uma errada -- a da posição seguinte, do próprio evento (EI-VAL-03: toda peça que não é
+    // a esperada recebe o mesmo tratamento).
+    private fun pecaCertaNoComecoDaSessao(): String = etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao)
+
+    private fun pecaErradaNoComecoDaSessao(): String = etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao + 1)
+
+    // decisions/0059 e decisions/0060: pausada pelo botão ou pela ociosidade -- o mesmo efeito
+    // (RF-PAU-01) --, a sessão real vai pra Sessão pausada (só ali existe "Retomar") e ignora a peça
+    // lida ali; "Retomar" volta à mesma sessão, na posição em que parou. Por isso o registro fica só
+    // com a pausa e o acerto da peça certa lida depois de retomar -- se a peça errada, lida na pausa,
+    // contasse, a sessão voltaria na negativa, e a peça certa, lida com a negativa à mostra, não
+    // viraria tentativa (decisions/0032, decisão 6).
+    private fun conferirQueAPecaSoContaDepoisDeRetomar(
+        tempoDeOciosidadeEmSegundos: Long?,
+        pausar: (tempoDeOciosidadeEmSegundos: Long?) -> Unit,
+        registroDaPausa: KClass<out SessionEvent>,
+    ) {
+        // Com a permissão de Bluetooth concedida, as duas leituras ligam (decisions/0057) -- e seguem
+        // ligadas na pausa e no "Retomar" (decisions/0059, decisão 5).
+        grantBluetoothPermissions()
+        var ouvinteDePeca: PieceReadListener? = null
+        val ligacoes = abrirMotorAppRegistrandoLigacoes(aoLigarALeituraPorNfc = { peca, _ -> ouvinteDePeca = peca })
+        composeTestRule.iniciarSessaoDoEventoPeloConsentimento(nomeDoPrimeiroEvento, tempoDeOciosidadeEmSegundos)
+        val lerPeca = { etiqueta: String ->
+            composeTestRule.runOnIdle { checkNotNull(ouvinteDePeca).onPieceRead(etiqueta) }
+        }
+
+        pausar(tempoDeOciosidadeEmSegundos)
+        // decisions/0060, decisão 1: pelos dois gatilhos, a mesma Sessão pausada, com o evento em curso.
+        composeTestRule.onNodeWithText(nomeDoPrimeiroEvento).assertIsDisplayed()
+        lerPeca(pecaErradaNoComecoDaSessao())
+        composeTestRule.onNodeWithText("Retomar").performClick()
+        lerPeca(pecaCertaNoComecoDaSessao())
+        assertEquals(listOf(Ligacao.NFC_LIGADO, Ligacao.ACESSORIO_LIGADO), ligacoes)
+        confirmarSaidaDaSessao()
+
+        val copia = assertNotNull(loadPendingReport(arquivoDaCopiaEscondida()))
+        assertEquals(listOf(registroDaPausa, SessionEvent.AttemptAccepted::class), copia.log.map { it::class })
+    }
+
+    @Test
+    fun `decisions0059 - pausada pelo botao, a sessao ignora a peca lida, e depois de Retomar volta a contar`() =
+        conferirQueAPecaSoContaDepoisDeRetomar(
+            // Campo em branco: a sessão nunca chega sozinha à ociosidade (decisions/0049).
+            tempoDeOciosidadeEmSegundos = null,
+            pausar = { _ -> composeTestRule.onNodeWithContentDescription("Pausar").performClick() },
+            registroDaPausa = SessionEvent.Paused::class,
+        )
+
+    // Tempo escolhido na Configuração, em segundos (decisions/0049). O relógio da linha principal do
+    // Robolectric só anda quando o teste manda -- o teste deixa esse tempo vencer de uma vez.
+    private val tempoDeOciosidadeEscolhidoEmSegundos = 60L
+
+    // Um instante além do tempo de ociosidade, no relógio da linha principal, onde o relógio da sessão
+    // conta (decisions/0024) -- o mesmo modo do Looper principal da armadilha de pitfalls.md,
+    // 2026-09-03.
+    private fun deixarVencerOTempoDeOciosidade(tempoEmSegundos: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(tempoEmSegundos).plusMillis(1))
+    }
+
+    @Test
+    fun `decisions0060 - pausada pela ociosidade, a sessao vai pra Sessao pausada, ignora a peca lida, e depois de Retomar volta a contar`() =
+        conferirQueAPecaSoContaDepoisDeRetomar(
+            tempoDeOciosidadeEmSegundos = tempoDeOciosidadeEscolhidoEmSegundos,
+            pausar = { tempo -> deixarVencerOTempoDeOciosidade(checkNotNull(tempo)) },
+            registroDaPausa = SessionEvent.WentIdle::class,
+        )
 
     @Test
     fun `pausar na tela de jogo leva a sessao pausada`() {
@@ -756,7 +828,7 @@ class MotorAppTest {
         iniciarSessaoEEsperarAsLigacoes()
 
         composeTestRule.runOnIdle {
-            checkNotNull(pecaDoAcessorio).onPieceRead(etiquetaDo(nomeDoPrimeiroEvento, posicao = primeiraPosicao + 1))
+            checkNotNull(pecaDoAcessorio).onPieceRead(pecaErradaNoComecoDaSessao())
         }
         confirmarSaidaDaSessao()
 

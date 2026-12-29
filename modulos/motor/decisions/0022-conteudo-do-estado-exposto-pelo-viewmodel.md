@@ -161,3 +161,16 @@ de `AwaitingAttempt` e leva direto ao resultado da tentativa
 resultado de uma tentativa, quando a pessoa toca pra seguir (mesma
 ADR, decisões 1 e 2). Mecanismo em
 [architecture.md, Ligação com o núcleo do motor](<../docs/architecture.md#ligação-com-o-núcleo-do-motor>).
+
+**Nota de acompanhamento — 28-12-2026:**
+
+*Resumo simples:* o estado que o `SessionViewModel` expõe pra tela ganha um
+terceiro campo, que diz se a partida está pausada — é por ele que a tela de
+"Sessão pausada" passa a aparecer também quando o tempo sem tentativa vence. O
+conteúdo de cada situação da tela de jogo, que esta ADR decidiu, não muda.
+
+*Detalhe técnico:* o ponto 1 desta ADR (`SessionUiState` como um par: `screen` e
+`exitConfirmationRequested`) foi substituído por
+[decisions/0060](<0060-ociosidade-leva-a-tela-de-sessao-pausada.md>), decisão 2:
+`SessionUiState` passa a ter também `paused`, verdadeiro com a sessão pausada,
+pelo botão ou pela ociosidade. Os pontos 2, 3 e 4 continuam valendo.

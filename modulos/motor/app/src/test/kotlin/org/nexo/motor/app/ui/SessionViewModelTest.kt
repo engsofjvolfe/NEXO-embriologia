@@ -1,9 +1,11 @@
 package org.nexo.motor.app.ui
 
+import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +21,7 @@ import org.nexo.motor.core.content.ContentEvent
 import org.nexo.motor.core.content.ContentInstance
 import org.nexo.motor.core.content.ContentTheme
 import org.nexo.motor.core.content.Frame
+import org.nexo.motor.core.content.eventNamed
 import org.nexo.motor.core.hierarchy.Ordering
 import org.nexo.motor.core.report.EventConfiguration
 import org.nexo.motor.core.report.PendingReport
@@ -30,7 +33,7 @@ import java.io.File
 
 /**
  * Prova a ligação entre leitura de peça, `session`, `content` e a tela (decisions/0020, 0022, 0023,
- * 0024, 0026, 0032, 0044) -- nunca as regras que já são testadas dentro de `core/session` em si. Forma
+ * 0024, 0026, 0032, 0044, 0059, 0060) -- nunca as regras que já são testadas dentro de `core/session` em si. Forma
  * exata de `SessionState`, dos tipos de `content` e do construtor de `SessionViewModel`:
  * decisions/0026 e decisions/0027. Ferramenta: kotlin-test-junit, sem Robolectric (decisions/0025,
  * ponto 3) -- nenhum tipo usado aqui depende de classe do Android.
@@ -434,10 +437,10 @@ class SessionViewModelTest {
         assertNull(loadSessionState(stateFile), "uma tentativa recente nao pode deixar a sessao cair em ociosidade")
     }
 
-    // decisions/0024, decisão 2: o relógio recomeça em toda tentativa registrada -- inclusive a
-    // feita com a referência à mostra, a primeira da sessão.
+    // decisions/0059, decisão 3 (que substitui a decisão 2 de decisions/0024): o relógio recomeça em
+    // toda tentativa registrada -- inclusive a feita com a referência à mostra, a primeira da sessão.
     @Test
-    fun `peca lida com a referencia a mostra reinicia o relogio de ociosidade -- decisions0024 decisao 2`() = runTest(dispatcher) {
+    fun `peca lida com a referencia a mostra reinicia o relogio de ociosidade -- decisions0059 decisao 3`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
 
@@ -525,7 +528,7 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun `pausa manual cancela o relogio de ociosidade -- decisions0024, ponto 4`() = runTest(dispatcher) {
+    fun `pausa manual cancela o relogio de ociosidade -- decisions0059 decisao 3`() = runTest(dispatcher) {
         val stateFile = tempStateFile()
         val viewModel = newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), stateFile = stateFile)
 
@@ -566,5 +569,241 @@ class SessionViewModelTest {
             ),
             report.log,
         )
+    }
+
+    // Peça certa da posição esperada no começo da sessão (sampleInitialState): o fotograma daquela
+    // posição (EI-VAL-02), lido do próprio conteúdo de exemplo -- nunca repetido à mão.
+    private val firstExpectedTagId: String = sampleInitialState().let { start ->
+        sampleContent().eventNamed(start.expectedEventName).frames[start.expectedPosition - 1].tagId
+    }
+
+    // Posições do primeiro evento que faltam desde o começo da sessão (sampleInitialState), contadas
+    // no próprio conteúdo de exemplo -- pular cada uma leva ao fim do evento, sem tentativa nenhuma.
+    private val positionsLeftInFirstEvent: Int = sampleInitialState().let { start ->
+        sampleContent().eventNamed(start.expectedEventName).frames.size - start.expectedPosition + 1
+    }
+
+    private fun skipRestOfFirstEvent(viewModel: SessionViewModel) =
+        repeat(positionsLeftInFirstEvent) { viewModel.onSkipRequested() }
+
+    private fun newViewModelWithIdleThreshold(initialState: SessionState = sampleInitialState()): SessionViewModel =
+        newViewModel(configuration = sampleConfiguration(idleThresholdMillis = idleThresholdMillis), initialState = initialState)
+
+    // Um instante além do limiar de ociosidade configurado, com tudo que estava agendado até ali já
+    // executado.
+    private fun advancePastIdleThreshold() {
+        dispatcher.scheduler.advanceTimeBy(idleThresholdMillis + 1)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    // Faz `action` no meio do limiar de ociosidade e avança até um instante além do prazo contado
+    // desde o começo da sessão -- se `action` recomeçasse o relógio, ele ainda não teria vencido.
+    private fun runHalfwayThroughIdleThreshold(action: () -> Unit) {
+        val halfway = idleThresholdMillis / 2
+        dispatcher.scheduler.advanceTimeBy(halfway)
+        action()
+        dispatcher.scheduler.advanceTimeBy(idleThresholdMillis - halfway + 1)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    private fun loggedEventTypes(viewModel: SessionViewModel) = reportDeliveredOnExit(viewModel).log.map { it::class }
+
+    // decisions/0059, decisão 1: com a sessão pausada pelo botão, nem a peça certa nem a errada
+    // viram tentativa, e a situação guardada da tela de jogo não muda.
+    @Test
+    fun `peca lida com a sessao pausada pelo botao nao vira tentativa nem troca a tela -- decisions0059 decisao 1, RF-PAU-01`() {
+        val viewModel = newViewModel()
+        val screenBeforePause = viewModel.uiState.value.screen
+        viewModel.onPauseRequested()
+
+        viewModel.onPieceRead(firstExpectedTagId)
+        viewModel.onPieceRead(wrongPieceTagId)
+
+        assertEquals(screenBeforePause, viewModel.uiState.value.screen)
+        assertEquals(listOf(SessionEvent.Paused::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 1: a ociosidade tem o mesmo efeito da pausa (RF-PAU-01) -- a peça lida
+    // depois dela também é ignorada, e também não recomeça o relógio: nenhuma segunda ociosidade.
+    @Test
+    fun `peca lida depois da ociosidade vencida nao vira tentativa nem troca a tela nem recomeca o relogio -- decisions0059 decisao 1, RF-PAU-01`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+        val screenBeforeIdle = viewModel.uiState.value.screen
+        advancePastIdleThreshold()
+
+        viewModel.onPieceRead(firstExpectedTagId)
+        advancePastIdleThreshold()
+
+        assertEquals(screenBeforeIdle, viewModel.uiState.value.screen)
+        assertEquals(listOf(SessionEvent.WentIdle::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 1: a peça é ignorada qualquer que seja a situação da tela de jogo
+    // guardada na pausa -- também com "aguardando tentativa", a outra que espera uma peça
+    // (decisions/0032, decisão 6).
+    @Test
+    fun `peca lida com a sessao pausada e aguardando tentativa guardada nao vira tentativa -- decisions0059 decisao 1`() {
+        val viewModel = newViewModel()
+        reachAwaitingAttempt(viewModel)
+        val screenBeforePause = viewModel.uiState.value.screen
+        viewModel.onPauseRequested()
+
+        viewModel.onPieceRead(firstExpectedTagId)
+
+        assertEquals(screenBeforePause, viewModel.uiState.value.screen)
+        assertEquals(listOf(SessionEvent.AttemptRejected::class, SessionEvent.Paused::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisões 1 e 3: a peça ignorada não recomeça o relógio -- com a sessão pausada,
+    // ele não conta, e nenhuma ociosidade entra no registro.
+    @Test
+    fun `peca lida com a sessao pausada nao recomeca o relogio de ociosidade -- decisions0059 decisoes 1 e 3`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+        viewModel.onPauseRequested()
+
+        viewModel.onPieceRead(firstExpectedTagId)
+        advancePastIdleThreshold()
+
+        assertEquals(listOf(SessionEvent.Paused::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 2: retomar tira a sessão da pausa -- a peça lida volta a ser tentativa,
+    // na posição em que a sessão parou, e a retomada em si não entra no registro.
+    @Test
+    fun `retomar tira a sessao da pausa e a peca lida volta a ser tentativa -- decisions0059 decisao 2`() {
+        val viewModel = newViewModel()
+        viewModel.onPauseRequested()
+
+        viewModel.onResumeRequested()
+        viewModel.onPieceRead(firstExpectedTagId)
+
+        assertIs<SessionScreen.AttemptAccepted>(viewModel.uiState.value.screen)
+        assertEquals(listOf(SessionEvent.Paused::class, SessionEvent.AttemptAccepted::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 3: retomada, a sessão volta a contar o tempo sem tentativa (EI-PAU-06),
+    // com o limiar inteiro a partir da retomada -- nunca o resto do prazo de antes da pausa, que o
+    // tempo pausado não conta.
+    @Test
+    fun `retomar recomeca o relogio de ociosidade do zero -- decisions0059 decisao 3, EI-PAU-06`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+
+        runHalfwayThroughIdleThreshold {
+            viewModel.onPauseRequested()
+            viewModel.onResumeRequested()
+        }
+        assertFalse(viewModel.uiState.value.paused, "o prazo de antes da pausa ja teria vencido aqui; o recomecado, nao")
+        advancePastIdleThreshold()
+
+        assertEquals(listOf(SessionEvent.Paused::class, SessionEvent.WentIdle::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 2: com a sessão em curso, retomar não faz nada -- nem recomeça o
+    // relógio, que vence no tempo contado desde o começo da sessão.
+    @Test
+    fun `retomar com a sessao em curso nao faz nada -- decisions0059 decisao 2`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+
+        runHalfwayThroughIdleThreshold { viewModel.onResumeRequested() }
+
+        assertEquals(listOf(SessionEvent.WentIdle::class), loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 2: retomar não mexe no arquivo da sessão pausada -- ele continua com o
+    // retrato gravado na pausa (decisions/0010).
+    @Test
+    fun `retomar nao mexe no arquivo da sessao pausada -- decisions0059 decisao 2`() {
+        val stateFile = tempStateFile()
+        val viewModel = newViewModel(stateFile = stateFile)
+        viewModel.onPauseRequested()
+        val savedAtPause = assertNotNull(loadSessionState(stateFile))
+
+        viewModel.onResumeRequested()
+
+        assertEquals(savedAtPause, loadSessionState(stateFile))
+    }
+
+    // decisions/0059, decisão 3: o relógio só recomeça com a peça que vira tentativa de verdade e com
+    // a retomada. Depois de uma tentativa, nada do que acontece no meio do limiar o recomeça -- a peça
+    // lida com a negativa à mostra, que não espera peça; o toque pra seguir; o pulo de cada posição
+    // até o fim do evento; o "Continuar" pro evento seguinte; o pedido de saída e o cancelamento dele.
+    // A ociosidade vence no prazo contado desde a tentativa.
+    @Test
+    fun `peca ignorada, toque, pulo, Continuar e pedido de saida nao recomecam o relogio de ociosidade -- decisions0059 decisao 3`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+        viewModel.onPieceRead(wrongPieceTagId) // tentativa: a negativa fica à mostra
+
+        runHalfwayThroughIdleThreshold {
+            viewModel.onPieceRead(firstExpectedTagId) // ignorada
+            viewModel.onScreenAcknowledged() // -> aguardando tentativa
+            skipRestOfFirstEvent(viewModel) // -> fim do evento, com perda
+            viewModel.onContinueRequested() // -> referência do evento seguinte
+            viewModel.onExitRequested()
+            viewModel.onExitCancelled()
+        }
+
+        val expected: List<KClass<out SessionEvent>> =
+            listOf(SessionEvent.AttemptRejected::class) +
+                List(positionsLeftInFirstEvent) { SessionEvent.PositionSkipped::class } +
+                SessionEvent.WentIdle::class
+        assertEquals(expected, loggedEventTypes(viewModel))
+    }
+
+    // decisions/0059, decisão 3: o relógio só conta com a sessão em curso -- uma sessão que já começa
+    // pausada não chega à ociosidade enquanto não for retomada.
+    @Test
+    fun `sessao que ja comeca pausada nao conta o tempo de ociosidade -- decisions0059 decisao 3`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold(initialState = sampleInitialState().copy(paused = true))
+
+        advancePastIdleThreshold()
+
+        assertTrue(viewModel.uiState.value.paused)
+        assertTrue(loggedEventTypes(viewModel).isEmpty())
+    }
+
+    // decisions/0060, decisão 2: o estado exposto diz que a sessão está pausada depois do botão de
+    // pausar, e volta a dizer que não está depois de retomar.
+    @Test
+    fun `pausar pelo botao e retomar aparecem no estado exposto -- decisions0060 decisao 2`() {
+        val viewModel = newViewModel()
+        assertFalse(viewModel.uiState.value.paused)
+
+        viewModel.onPauseRequested()
+        assertTrue(viewModel.uiState.value.paused)
+
+        viewModel.onResumeRequested()
+        assertFalse(viewModel.uiState.value.paused)
+    }
+
+    // decisions/0060, decisão 2: a ociosidade vencida aparece no estado exposto como a pausa pelo
+    // botão (RF-PAU-01).
+    @Test
+    fun `ociosidade vencida aparece no estado exposto como pausa -- decisions0060 decisao 2, RF-PAU-01`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+
+        advancePastIdleThreshold()
+
+        assertTrue(viewModel.uiState.value.paused)
+    }
+
+    // decisions/0060, decisão 4: a pausa não mexe na situação da tela de jogo nem num pedido de saída
+    // ainda sem resposta -- retomar volta exatamente aos dois (RF-PAU-01). Com a confirmação de saída
+    // aberta, só a ociosidade pausa: o botão de pausar não aparece ali (wireframe.md, Tela de jogo).
+    @Test
+    fun `ociosidade e retomada preservam a situacao da tela e o pedido de saida -- decisions0060 decisao 4, RF-PAU-01`() = runTest(dispatcher) {
+        val viewModel = newViewModelWithIdleThreshold()
+        // A situação guardada é o fim do evento, que a ociosidade também alcança (decisions/0060,
+        // Consequências) -- diferente de onde a sessão começa e de "aguardando tentativa", pra que
+        // voltar a qualquer uma das duas apareça como diferença.
+        skipRestOfFirstEvent(viewModel)
+        viewModel.onExitRequested()
+        val stateBeforePause = viewModel.uiState.value
+        assertIs<SessionScreen.SkipMessageShown>(stateBeforePause.screen)
+
+        advancePastIdleThreshold()
+        assertEquals(stateBeforePause.copy(paused = true), viewModel.uiState.value)
+
+        viewModel.onResumeRequested()
+        assertEquals(stateBeforePause, viewModel.uiState.value)
     }
 }

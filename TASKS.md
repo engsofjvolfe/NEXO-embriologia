@@ -21,12 +21,12 @@
       cada evento encadeado —, o
       aplicativo já pede a permissão de Bluetooth em tempo de execução
       quando precisa dela, os botões de exportar/compartilhar da tela
-      de Resultado já funcionam de verdade, e a peça encostada no
-      celular chega na sessão mesmo sem a permissão de Bluetooth. Falta
-      ainda decidir o que acontece com a peça lida enquanto a sessão
-      está pausada e o que a tela mostra quando o tempo sem tentativa
-      da sessão vence, fazer "Sair da sessão", na tela de sessão pausada,
-      pedir confirmação e gerar o relatório, fazer a sessão sobreviver
+      de Resultado já funcionam de verdade, a peça encostada no
+      celular chega na sessão mesmo sem a permissão de Bluetooth, e a
+      sessão pausada — pelo botão ou pelo tempo sem tentativa — ignora
+      a peça lida e mostra a mesma tela de sessão pausada nos dois
+      casos. Falta ainda fazer "Sair da sessão", na tela de sessão
+      pausada, pedir confirmação e gerar o relatório, fazer a sessão sobreviver
       quando a pessoa gira o aparelho, garantir que uma peça lida no
       mesmo instante de um toque na tela não apague nenhum registro,
       corrigir dois problemas visuais vistos num aparelho de verdade (o

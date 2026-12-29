@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.93.0 |
+| Versão | 0.94.0 |
 | Data | 28-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -48,35 +48,18 @@ Convenção dos códigos citados aqui:
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
 
-- [ ] **Decidir quando a leitura de peça deixa de chegar à sessão
-      pausada — hoje a peça lida com a tela de Sessão pausada à mostra
-      ainda conta como tentativa.**
+- [ ] **Investigar a falha que um teste de `MotorAppTest.kt` teve uma
+      vez, com erro de linha de execução do Compose, e que não se
+      repetiu.**
 
-      *Resumo simples:* depois de pausar, uma peça encostada no celular
-      ainda conta como tentativa da sessão pausada, e recomeça o relógio
-      de ociosidade dela.
+      *Resumo simples:* um teste da ligação da leitura de peça caiu
+      uma vez sozinho e passou ao rodar de novo. Enquanto a causa não
+      for conhecida, uma falha dele não diz se o problema está no
+      código ou no próprio teste.
 
-      *Detalhe técnico:* achado completo, com as alternativas já
-      levantadas, em
-      [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>).
-      Escolha real entre alternativas — sem ADR ainda.
-
-- [ ] **Decidir o que a tela mostra quando o tempo de ociosidade
-      vence — hoje a tela de jogo continua igual, e a peça seguinte
-      conta como tentativa.**
-
-      *Resumo simples:* vencido o tempo sem tentativa escolhido pra
-      sessão, ela é marcada como pausada, mas nada muda na tela: a
-      pessoa não fica sabendo, e a próxima peça encostada segue a
-      sessão sem passar por "Retomar". Pausar pelo botão leva à tela
-      de Sessão pausada.
-
-      *Detalhe técnico:* achado completo, visto também num celular de
-      verdade, em
-      [findings.md](<findings.md#2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo>).
-      A peça contar como tentativa com a sessão pausada vem da mesma
-      causa da pendência acima. Escolha real entre alternativas — sem
-      ADR ainda.
+      *Detalhe técnico:* achado completo em
+      [findings.md](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>).
+      Causa ainda não confirmada.
 
 - [ ] **Fazer "Sair da sessão", na tela de Sessão pausada, pedir
       confirmação e gerar o relatório, como a saída pela tela de jogo.**
@@ -91,7 +74,12 @@ Convenção dos códigos citados aqui:
       [findings.md](<findings.md#2026-12-28-sair-da-sessao-na-sessao-pausada-nao-pede-confirmacao-nem-gera-o-relatorio>).
       Falta o desenho de como essa saída chega lá — com a sessão lida
       do arquivo, o relatório depende da mesma falta da pendência
-      "Persistir a configuração da sessão...", abaixo.
+      "Persistir a configuração da sessão...", abaixo. Com
+      [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>),
+      a tela de Sessão pausada aparece também quando o tempo sem
+      tentativa vence — inclusive com o resumo do último evento à
+      mostra —, e "Sair da sessão" ali também apaga a sessão sem
+      relatório.
 
 - [ ] **Decidir como a sessão sobrevive à tela recriada (girar o
       aparelho, trocar o tema) — hoje ela se perde, e o relógio de
@@ -180,14 +168,22 @@ Convenção dos códigos citados aqui:
       *Resumo simples:* no protótipo clicável das telas, nenhuma peça
       pode ser simulada com a referência à mostra — toda sessão nova
       fica parada ali. E "Continuar", no fim de um evento, vai direto
-      pra espera, sem mostrar a referência do evento seguinte.
+      pra espera, sem mostrar a referência do evento seguinte. Também
+      falta o tempo sem tentativa: só o botão de pausar leva à Sessão
+      pausada, e "Retomar" volta sempre à espera, não à situação em
+      que a sessão parou.
 
       *Detalhe técnico:* achado completo em
       [findings.md](<findings.md#2026-12-27-prototipo-navegavel-tambem-para-na-referencia>).
       O comportamento esperado é o mesmo do aplicativo —
       [decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
       decisão 6, e a referência do evento seguinte ao continuar (regra
-      citada no achado).
+      citada no achado). O caminho da ociosidade e o "Retomar": achado
+      em
+      [findings.md](<findings.md#2026-12-28-prototipo-navegavel-sem-o-caminho-da-ociosidade>);
+      o esperado é o de
+      [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>),
+      decisões 1 e 4.
 
 - [ ] **Reservar espaço pra barra de status do aparelho em todas as
       telas — num Android 16, o topo de cada tela fica por baixo do
@@ -637,6 +633,28 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Decidir quando a leitura de peça deixa de chegar à sessão
+      pausada.** Resolvido — ver
+      [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>)
+      e o achado de origem em
+      [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>);
+      "Retomar" sem tirar a sessão da pausa, em
+      [findings.md](<findings.md#2026-12-28-retomar-com-a-sessao-na-memoria-nao-tirava-a-sessao-da-pausa>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug --rerun-tasks`, `BUILD SUCCESSFUL`. Os testes
+      também passaram por 36 erros plantados de propósito no código,
+      um por rodada, cada um tirado de uma regra das duas ADRs — nunca
+      dos próprios testes —: todo erro que muda algo visível derruba
+      pelo menos um teste. Método e o que fica de fora em
+      [analysis.md](<analysis.md#2026-12-29-verificacao-dos-testes-de-decisions-0059-e-0060-com-erros-plantados>).
+      Sem teste num celular de verdade: nenhum aparelho ligado ao
+      computador nesta tarefa.
+- [x] **Decidir o que a tela mostra quando o tempo de ociosidade
+      vence.** Resolvido — ver
+      [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>)
+      e o achado de origem em
+      [findings.md](<findings.md#2026-12-28-a-ociosidade-marca-a-sessao-como-pausada-sem-mudar-a-tela-de-jogo>).
+      Testado junto da pendência acima, pelos mesmos testes.
 - [x] **Fazer a leitura por NFC chegar na sessão também sem a
       permissão de Bluetooth.** Resolvido — ver
       [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>)
@@ -1362,5 +1380,6 @@ como mudança de conteúdo real. -->
 | 0.91.0 | 22-12-2026 | Pendência "Escrever o código de `decisions/0055`..." resolvida — movida para Resolvidas. Quatro pendências novas no topo de "Em aberto" (peça lida com a referência à mostra ignorada; arquivo guardado ilegível derruba a abertura do aplicativo; "Compartilhar" com formatos fixos; regra "erro é tentativa rejeitada" escrita duas vezes no núcleo). Pendência "Persistir a configuração da sessão..." ganha ponteiro pra forma já gravada pela cópia escondida. | Implementação de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) e resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.92.0 | 27-12-2026 | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa" movida para Resolvidas. Sete pendências novas no topo de "Em aberto": leitura por NFC sem a permissão de Bluetooth; botão "Pular peça" e aviso de conexão na tela de referência; peça lida com outra situação da tela de jogo à mostra; status "proposto" de decisions/0032; protótipo navegável parado na referência e sem referência ao continuar pro próximo evento; topo das telas por baixo da barra de status; textos e ícone de pausar escuros no tema escuro. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 | 0.93.0 | 28-12-2026 | Pendência "Fazer a leitura por NFC chegar na sessão também sem a permissão de Bluetooth" resolvida — movida para Resolvidas, com ponteiro pras duas ADRs e pros dois achados ligados a ela, e com o teste num celular de verdade. Cinco pendências novas no topo de "Em aberto": sessão pausada recebendo a peça lida; tempo de ociosidade vencido sem mudar a tela de jogo; "Sair da sessão", na tela de Sessão pausada, sem confirmação nem relatório; sessão perdida ao recriar a tela; linha de execução da peça lida. | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
+| 0.94.0 | 28-12-2026 | Pendências "Decidir quando a leitura de peça deixa de chegar à sessão pausada" e "Decidir o que a tela mostra quando o tempo de ociosidade vence" resolvidas — movidas para Resolvidas, com ponteiro pras duas ADRs e pros achados ligados a elas, e com os testes conferidos contra erros plantados a partir das regras das duas ADRs. Pendência sobre "Sair da sessão", na tela de Sessão pausada, passa a registrar que essa tela aparece também depois do tempo sem tentativa; pendência sobre o protótipo navegável ganha o caminho da ociosidade e o "Retomar". Pendência nova no topo de "Em aberto": investigar a falha que um teste de `MotorAppTest.kt` teve uma vez. | Resolução e implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

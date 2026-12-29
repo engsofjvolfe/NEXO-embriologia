@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.72.0 |
+| Versão | 0.73.0 |
 | Data | 28-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -996,14 +996,16 @@ substituí-la) continua gerenciando a leitura de NFC e a ligação com
 `BleAccessoryService`, só repassando cada aviso pro `ViewModel` por
 função direta, nunca por referência à tela ou ao `Service` — e expõe
 `uiState: StateFlow<SessionUiState>` (`app/ui/SessionUiState.kt`,
-formato fechado em decisions/0022). O mecanismo concreto desse "repasse
+formato fechado em decisions/0022, com o campo `paused` acrescentado por
+[decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>)).
+O mecanismo concreto desse "repasse
 por função direta", dentro de `Compose` (a ferramenta de desenho de
 tela), ficou registrado separado, na seção
 ["Ponto de entrada real (MotorApp)", abaixo](#ponto-de-entrada-real-motorapp) —
 ver [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>). Internamente chama `session`,
 `content` e `summary` pra transformar cada aviso, pulo, dica, sugestão
 de estudo ou continuação de evento num novo `SessionScreen`. Ações que
-a tela ainda vai disparar já têm método próprio no `ViewModel`
+a tela de jogo ainda vai disparar já têm método próprio no `ViewModel`
 (`onSkipRequested`, `onScreenAcknowledged`, `onContinueRequested`,
 `onExitRequested`, `onExitCancelled`, `onExitConfirmed`,
 `onPauseRequested`) — o efeito de cada uma (que `SessionScreen`
@@ -1018,7 +1020,14 @@ resolução do achado
 [findings.md#2026-08-15-registro-de-sessao-incompleto-frente-a-ei-reg-01](<findings.md#2026-08-15-registro-de-sessao-incompleto-frente-a-ei-reg-01>),
 nunca antes chamada por nenhum caminho de `app` — mesmo padrão do
 gatilho de ociosidade, descrito duas linhas abaixo, só que disparado
-pela pessoa em vez de por tempo. `onExitConfirmed` recebe, como
+pela pessoa em vez de por tempo. `onResumeRequested` faz o caminho de
+volta, chamado pelo "Retomar" da tela de Sessão pausada (ver "Ponto de
+entrada real (MotorApp)", abaixo): tira a sessão da pausa (`resume`,
+`core/session`) e recomeça o relógio de ociosidade — com a sessão já em
+curso, não faz nada; não registra nada nem mexe no arquivo da sessão
+pausada
+([decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>),
+decisão 2). `onExitConfirmed` recebe, como
 parâmetro obrigatório, a função que recebe o relatório da sessão
 (`writeReport: (PendingReport) -> Unit`) — chama essa função com o
 registro da sessão (`PendingReport`, `core/report`) antes de apagar o
@@ -1031,16 +1040,29 @@ O `SessionViewModel` não conta nem monta texto de relatório — só
 entrega o registro.
 
 O gatilho de ociosidade (EI-PAU-06) também já está escrito: uma
-corrotina em `viewModelScope`, reiniciada a cada tentativa nova, conta
-o `idleThresholdMillis` configurado (`SessionConfiguration`,
-`core/report`) e, ao vencer o prazo, chama `goIdle` e grava o estado
+corrotina em `viewModelScope` conta o `idleThresholdMillis` configurado
+(`SessionConfiguration`, `core/report`) só com a sessão em curso —
+começa com a sessão, recomeça a cada tentativa nova e a cada retomada
+([decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>),
+decisão 3) — e, ao vencer o prazo, chama `goIdle` e grava o estado
 em disco (`saveSessionState`, mesmo arquivo que `onExitConfirmed` usa
 — que também cancela esse relógio antes de apagar o estado) —
-alternativas consideradas e motivo completo da escolha:
+alternativas consideradas e motivo completo da escolha do mecanismo:
 [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>).
+O campo `paused` de `SessionUiState` acompanha a pausa da sessão
+(`SessionState.paused`): fica verdadeiro com `onPauseRequested` ou com
+a ociosidade vencida, e volta a falso com `onResumeRequested` — é por
+ele que `MotorApp()` leva à tela de Sessão pausada pelos dois gatilhos
+(ver "Ponto de entrada real (MotorApp)", abaixo;
+[decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>)).
 
-A peça lida (`onPieceRead`) vira tentativa com qualquer uma das duas
-situações da tela de jogo que esperam uma peça à mostra —
+Com a sessão pausada — pelo botão ou pela ociosidade
+(`SessionState.paused`) —, a peça lida (`onPieceRead`) é ignorada:
+nenhuma tentativa, nenhuma troca de tela, nenhum recomeço do relógio
+([decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>),
+decisão 1). Com a sessão em curso, a peça lida vira tentativa com
+qualquer uma das duas situações da tela de jogo que esperam uma peça à
+mostra —
 `SessionScreen.Reference` e `SessionScreen.AwaitingAttempt`
 ([decisions/0032](<../decisions/0032-gatilho-de-toque-entre-estados-do-sessionscreen.md>),
 decisão 6) —, pelo mesmo caminho nas duas: compara o identificador
@@ -1105,7 +1127,8 @@ Encadeamento das telas já escritas, conferido contra o protótipo navegável j�
                           sem sessão pausada, PendingReport existe -> AppScreen.Result,
                           carregado com aquele relatório (decisions/0055)
                           sem os dois -> AppScreen.Navigation
-AppScreen.Paused         "Retomar" -> AppScreen.Game
+AppScreen.Paused         "Retomar" -> onResumeRequested, com a sessão ainda na memória
+                          (decisions/0059) -> AppScreen.Game
                           "Sair da sessão" -> deleteSessionState (core/session) -> AppScreen.Navigation
 AppScreen.Navigation     tocar numa entrada expansível (instância/tema) -> expande/recolhe, continua
                           em AppScreen.Navigation
@@ -1117,7 +1140,8 @@ AppScreen.Configuration  "Iniciar sessão", sem escolha de consentimento lembrad
                           "Iniciar sessão", com escolha de consentimento lembrada -> AppScreen.Game
                           toque no lembrete de consentimento -> AppScreen.Consent
 AppScreen.Consent        "Continuar" (com "Li e concordo" marcado) -> AppScreen.Game
-AppScreen.Game           pausar -> AppScreen.Paused
+AppScreen.Game           sessão pausada, pelo botão de pausar ou pela ociosidade vencida
+                          (decisions/0060) -> AppScreen.Paused
                           saída confirmada -> AppScreen.Result
                           continuar, hasNextEvent true -> continua em AppScreen.Game
                           continuar, hasNextEvent false -> AppScreen.Result
@@ -1166,7 +1190,7 @@ mais `conteudoInicialDeNavegacao()`, que deixou de existir. Tocar numa entrada e
 (`navigationSelectionFor`, `NavigationSelection`, decisions/0048)
 e segue pra `AppScreen.Configuration` já carregando essa seleção.
 
-Duas limitações explícitas seguem, não escondidas atrás de dado de exemplo silencioso:
+Uma limitação explícita segue, não escondida atrás de dado de exemplo silencioso:
 
 - **Retomar uma sessão pausada não reconstrói a sessão de verdade.** O botão "Retomar" de
   `PausedSessionScreen` leva pra `AppScreen.Game`, mas sem reconstruir o `SessionViewModel` a
@@ -1178,12 +1202,17 @@ Duas limitações explícitas seguem, não escondidas atrás de dado de exemplo 
   completo em
   [findings.md](<findings.md#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>);
   registrado como pendência em [`tasks.md`](tasks.md).
-- **Com a sessão pausada, a peça lida continua chegando à sessão.** Depois de pausar, a sessão segue
-  existindo na memória do aplicativo — é ela que "Retomar" continua, sem fechar o aplicativo —, e as
-  duas ligações de leitura seguem ligadas a ela: cada peça lida na Sessão pausada ainda chega ao
-  `SessionViewModel`, que a registra como tentativa. Achado completo em
-  [findings.md](<findings.md#2026-12-27-com-a-sessao-pausada-a-peca-lida-continua-chegando-a-sessao>);
-  registrado como pendência em [`tasks.md`](tasks.md).
+
+A pausa, pelo botão ou pela ociosidade vencida, leva à tela de Sessão pausada pelo mesmo caminho:
+`MotorApp()` troca pra `AppScreen.Paused` quando o campo `paused` do estado da sessão em curso fica
+verdadeiro — o botão de pausar só pede a pausa ao `SessionViewModel` (`onPauseRequested`), sem
+trocar de tela ele mesmo. "Retomar", com a sessão ainda na memória do aplicativo, chama
+`onResumeRequested` antes de voltar a `AppScreen.Game`; a situação da tela de jogo e um pedido de
+saída ainda sem resposta voltam como estavam. Motivo e alternativas descartadas:
+[decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e
+[decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>). O protótipo
+navegável, contra o qual a tabela acima foi conferida, só tem o caminho do botão — ver
+[findings.md](<findings.md#2026-12-28-prototipo-navegavel-sem-o-caminho-da-ociosidade>).
 
 `AppScreen.Consent` passa a carregar a `ContentInstance` escolhida, nos dois pontos que levam a essa
 tela — `ConsentScreen` recebe o texto real de finalidade/prazo (`collection_purpose`,
@@ -1235,6 +1264,9 @@ cada função faz em `MainActivity`: seção
 ["Pacote `connectivity`", acima](#pacote-connectivity--desenho-interno). `activeSession` deixa de
 existir em toda saída da sessão — saída confirmada, fim sem próximo evento e "Sair da sessão" na
 Sessão pausada —, e as duas ligações se desfazem junto com ela, já na troca pra tela seguinte.
+Pausar não é saída: a sessão segue existindo durante a pausa, e as duas ligações com ela seguem de
+pé — a peça lida chega ao `SessionViewModel`, que a ignora
+([decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>), decisão 5).
 Ligação do rádio à sessão, e as saídas em que ela se desfaz:
 [decisions/0052](<../decisions/0052-como-motorapp-liga-o-radio-ao-sessionviewmodel.md>), ponto 3;
 separação em dois pares:
@@ -1499,5 +1531,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.70.0 | 22-12-2026 | Pacote `report`: `PendingReport` guarda o registro da sessão (instância, configuração, acontecimentos) em vez do texto pronto, gravado e lido pelo mesmo código da sessão pausada; `SessionConfiguration`/`EventConfiguration` ganham `@Serializable`; acrescentadas três funções de contagem pra tela de Resultado; `ReportFileWriter.kt` descrito avisando arquivo escrito só depois de escrever; a introdução da API do lado `core` ganha `SessionConfigurationBuilder.kt` como quem monta a configuração da sessão; parágrafo da cópia escondida reduzido a ponteiro pra "Ponto de entrada real (MotorApp)". "Ligação com o núcleo do motor": `onExitConfirmed` entrega o registro em vez do texto pronto, e `SessionViewModel` deixa de contar e de montar texto de relatório. "Ponto de entrada real (MotorApp)": o resumo da seção ganha a reabertura do Resultado guardado; `AppScreen.Result` ganha o registro, gravado como cópia escondida antes de o estado retomável ser apagado, e fica sem ele quando não existe `SessionViewModel` reconstruído; a tabela de encadeamento ganha a linha de exportar/compartilhar e muda quando a cópia é apagada; a limitação de retomar sessão pausada deixa de dizer que a `SessionConfiguration` nunca é gravada. | Resolução de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.71.0 | 27-12-2026 | Seção "Ligação com o núcleo do motor" ganha o tratamento da peça lida com a referência à mostra — vira tentativa pelo mesmo caminho de "aguardando tentativa", recomeça o relógio de ociosidade, nenhuma das duas situações avança por toque —, com ponteiro pra pendência da peça lida com outra situação da tela de jogo à mostra. Seção "Ponto de entrada real (MotorApp)" ganha a segunda limitação explícita: sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) |
 | 0.72.0 | 28-12-2026 | Seção "Pacote `connectivity`": as quatro funções de ligação de `MainActivity` ganham nome e o que cada uma faz, uma por leitura — o vínculo com o `BleAccessoryService` passa a acontecer na ativação do acessório por Bluetooth; a ferramenta de teste ganha a conferência da entrega dessas funções com a `MainActivity` de verdade (decisions/0058). Seção "Ligação com o núcleo do motor": a lista das interfaces que `SessionViewModel` implementa ganha `RadioStateListener` (decisions/0044). Seção "Ponto de entrada real (MotorApp)": `MotorApp()` passa a ter dois pares de parâmetros, um por leitura — NFC ligado assim que a sessão existe, acessório por Bluetooth só com a permissão concedida —, e a checagem de permissão passa a valer só pro par do acessório, a mesma antes do pedido e no retorno dele; `activeSession` deixa de existir em toda saída da sessão (saída confirmada, fim sem próximo evento, "Sair da sessão" na Sessão pausada), desfazendo as duas ligações; a frase que abre a lista de limitações deixa de citar as duas já resolvidas antes (`SessionViewModel` nunca instanciado dentro de `MotorApp()`, `AppScreen.Consent` com texto fixo); a limitação sobre o NFC sem a permissão de Bluetooth sai da lista, e entra outra: com a sessão pausada, a peça lida continua chegando à sessão; a ferramenta de teste de `MotorApp()` passa a ser a tela de fundo genérica aberta ao teste (decisions/0058). | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
+| 0.73.0 | 28-12-2026 | Seção "Ligação com o núcleo do motor": com a sessão pausada, pelo botão ou pela ociosidade, a peça lida é ignorada; método novo `onResumeRequested`, que tira a sessão da pausa e recomeça o relógio de ociosidade; o relógio conta só com a sessão em curso, recomeçando também a cada retomada; `SessionUiState` ganha o campo `paused`. Seção "Ponto de entrada real (MotorApp)": a tabela de encadeamento passa a levar à Sessão pausada pelos dois gatilhos (botão de pausar e ociosidade vencida), com "Retomar" chamando `onResumeRequested`; pausar não desfaz as ligações de leitura; a limitação "com a sessão pausada, a peça lida continua chegando à sessão" sai da lista, que fica com uma limitação só; registrado que o protótipo navegável, contra o qual a tabela foi conferida, só tem o caminho do botão de pausar. | Resolução de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

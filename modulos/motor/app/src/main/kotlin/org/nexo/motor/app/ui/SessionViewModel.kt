@@ -30,6 +30,7 @@ import org.nexo.motor.core.session.hintAvailable
 import org.nexo.motor.core.session.pause
 import org.nexo.motor.core.session.recordAttempt
 import org.nexo.motor.core.session.referenceImage
+import org.nexo.motor.core.session.resume
 import org.nexo.motor.core.session.saveSessionState
 import org.nexo.motor.core.session.showStudySuggestion
 import org.nexo.motor.core.session.skipPosition
@@ -50,24 +51,37 @@ class SessionViewModel(
     private val now: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel(), PieceReadListener, ConnectionStateListener, RadioStateListener {
 
+    // decisions/0060, decisão 2: `paused`, no estado exposto, sai sempre deste retrato -- nunca uma
+    // segunda cópia que possa divergir dele (fonte única, mesma regra de decisions/0027).
     private var sessionState: SessionState = initialState
+        set(value) {
+            field = value
+            _uiState.update { it.copy(paused = value.paused) }
+        }
     private var lastConnectionState: ConnectionState? = null
     private var nfcEnabled: Boolean = true
     private var bluetoothEnabled: Boolean = true
     private var idleJob: Job? = null
 
-    private val _uiState = MutableStateFlow(SessionUiState(screen = referenceScreenFor(initialState)))
+    private val _uiState = MutableStateFlow(
+        SessionUiState(screen = referenceScreenFor(initialState), paused = initialState.paused),
+    )
     val uiState: StateFlow<SessionUiState> = _uiState.asStateFlow()
 
     init {
-        scheduleIdleTimeout()
+        // decisions/0059, decisão 3: o relógio de ociosidade só conta com a sessão em curso.
+        if (!sessionState.paused) scheduleIdleTimeout()
     }
 
-    // decisions/0032, decisão 6: Reference e AwaitingAttempt esperam uma peça -- a lida com
-    // qualquer uma das duas à mostra é tentativa, pelo mesmo caminho (architecture.md, "Ligação
-    // com o núcleo do motor"). Com as demais situações à mostra, a leitura é ignorada -- o que
-    // fazer com ela ainda não foi decidido (tasks.md).
+    // decisions/0059, decisão 1: com a sessão pausada -- pelo botão ou pela ociosidade --, a peça
+    // lida é ignorada antes de qualquer outra checagem: nenhuma tentativa, nenhuma troca de tela,
+    // nenhum recomeço do relógio. decisions/0032, decisão 6: com a sessão em curso, Reference e
+    // AwaitingAttempt esperam uma peça -- a lida com qualquer uma das duas à mostra é tentativa,
+    // pelo mesmo caminho (architecture.md, "Ligação com o núcleo do motor"). Com as demais
+    // situações à mostra, a leitura é ignorada -- o que fazer com ela ainda não foi decidido
+    // (tasks.md).
     override fun onPieceRead(tagId: String) {
+        if (sessionState.paused) return
         when (_uiState.value.screen) {
             is SessionScreen.Reference, is SessionScreen.AwaitingAttempt -> Unit
             is SessionScreen.AttemptAccepted, is SessionScreen.AttemptRejected, is SessionScreen.HintShown,
@@ -169,8 +183,16 @@ class SessionViewModel(
 
     fun onPauseRequested() {
         idleJob?.cancel()
-        sessionState = pause(sessionState, now())
-        pausedStateFile?.let { saveSessionState(sessionState, it) }
+        enterPause(pause(sessionState, now()))
+    }
+
+    // decisions/0059, decisão 2: tira a sessão da pausa e recomeça o relógio de ociosidade -- com a
+    // sessão já em curso, não faz nada. A retomada não entra no registro (EI-REG-01 não a lista), e
+    // o arquivo da sessão pausada fica como está.
+    fun onResumeRequested() {
+        if (!sessionState.paused) return
+        sessionState = resume(sessionState)
+        scheduleIdleTimeout()
     }
 
     // Nome do evento em curso, pra MotorApp.kt rotular AppScreen.Paused (decisions/0040) ao
@@ -182,9 +204,16 @@ class SessionViewModel(
         idleJob?.cancel()
         idleJob = viewModelScope.launch {
             delay(configuration.idleThresholdMillis)
-            sessionState = goIdle(sessionState, now())
-            pausedStateFile?.let { saveSessionState(sessionState, it) }
+            enterPause(goIdle(sessionState, now()))
         }
+    }
+
+    // RF-PAU-01/EI-PAU-01: pausa e ociosidade têm o mesmo efeito -- o retrato pausado é gravado em
+    // disco (decisions/0024, decisão 3; decisions/0010); só muda quem dispara (onPauseRequested ou o
+    // relógio de ociosidade).
+    private fun enterPause(pausedState: SessionState) {
+        sessionState = pausedState
+        pausedStateFile?.let { saveSessionState(sessionState, it) }
     }
 
     private fun setScreen(screen: SessionScreen) {

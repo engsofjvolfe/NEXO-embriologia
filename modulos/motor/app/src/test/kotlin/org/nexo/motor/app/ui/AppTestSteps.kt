@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.runBlocking
 import org.nexo.motor.app.report.pendingReportFile
 import org.nexo.motor.core.content.storeContentPackage
@@ -43,9 +44,16 @@ internal fun SemanticsNodeInteractionsProvider.pedirInicioDaSessao() {
 }
 
 // decisions/0045: sem escolha de consentimento lembrada, "Iniciar sessão" passa pelo Consentimento
-// antes do jogo.
-internal fun SemanticsNodeInteractionsProvider.iniciarSessaoDoEventoPeloConsentimento(nomeDoEvento: String) {
+// antes do jogo. Com `tempoDeOciosidadeEmSegundos`, preenche antes o campo "Tempo de ociosidade" da
+// Configuração (EI-NAV-05; unidade em decisions/0049).
+internal fun SemanticsNodeInteractionsProvider.iniciarSessaoDoEventoPeloConsentimento(
+    nomeDoEvento: String,
+    tempoDeOciosidadeEmSegundos: Long? = null,
+) {
     abrirConfiguracaoDoEvento(nomeDoEvento)
+    tempoDeOciosidadeEmSegundos?.let {
+        onNodeWithText("Tempo de ociosidade").performScrollTo().performTextInput(it.toString())
+    }
     pedirInicioDaSessao()
     onNodeWithText("Li e concordo").performClick()
     onNodeWithText("Continuar").performClick()

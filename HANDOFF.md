@@ -234,6 +234,10 @@
   o tempo sem tentativa vencido pausa a sessão sem nada mudar na tela;
   pendências novas — ver
   [modulos/motor/docs/tasks.md, Em aberto](<modulos/motor/docs/tasks.md#em-aberto>).
+- Peça lida com a sessão pausada deixando de contar como tentativa, e o
+  tempo sem tentativa vencido levando à mesma tela de sessão pausada do
+  botão de pausar, decididos e implementados — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

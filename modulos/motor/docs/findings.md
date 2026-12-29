@@ -6,7 +6,7 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.26.0 |
+| Versão | 0.27.0 |
 | Data | 28-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -1105,6 +1105,84 @@ Resultado.
   ou um aviso na própria tela de jogo) é escolha real entre alternativas — pendência em
   [tasks.md](<tasks.md#em-aberto>), sem ADR ainda.
 
+### <a id="2026-12-28-retomar-com-a-sessao-na-memoria-nao-tirava-a-sessao-da-pausa"></a>2026-12-28 — "Retomar", com a sessão ainda na memória, não tirava a sessão da pausa nem religava o relógio de ociosidade
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* pausar marca a partida como pausada e para o relógio do tempo sem tentativa. O
+"Retomar" da tela de Sessão pausada levava de volta à partida sem desfazer nenhuma das duas coisas:
+a partida seguia marcada como pausada, e o relógio só voltava a contar na próxima tentativa — uma
+partida retomada e deixada de lado nunca chegava a pausar sozinha.
+
+*Detalhe técnico:*
+- RF-PAU-01
+  ([Requisitos](<../../../docs/docs-VMODEL-visao-geral/2 - requisitos-conceito-geral.md>), seção
+  6.12): o estado pausado é "retomado exatamente de onde parou". EI-PAU-06
+  ([Especificação](<../../../docs/docs-VMODEL-visao-geral/3 - especificacao-conceito-geral.md>),
+  seção 6.12): o tempo sem tentativa é contado dentro da sessão em curso.
+- `MotorApp.kt`, `AppScreen.Paused`, como escrito desde que `MotorApp()` passou a criar o
+  `SessionViewModel` de verdade: o "Retomar" (`onResumeRequested` de `PausedSessionScreen`) voltava
+  `gameUiState` ao conteúdo de demonstração e trocava pra `AppScreen.Game` — com a sessão ainda em
+  `activeSession`, a tela de jogo voltava a mostrar o mesmo `SessionViewModel`, sem nenhuma chamada
+  a ele.
+- `SessionViewModel.kt`: nenhum método chamava `resume` (`core/session/SessionTransitions.kt`), a
+  única função do núcleo que volta `SessionState.paused` a falso; `onPauseRequested` cancelava o
+  relógio de ociosidade, e só `onPieceRead` o recomeçava.
+- O mesmo "Retomar", com a sessão lida do arquivo, na abertura do aplicativo: achado de
+  [14-12-2026](<#2026-12-14-retomar-sessao-pausada-tambem-depende-de-sessionconfiguration-nunca-persistida>).
+- Como "Retomar" tira a sessão da pausa:
+  [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>).
+
+### <a id="2026-12-28-prototipo-navegavel-sem-o-caminho-da-ociosidade"></a>2026-12-28 — O protótipo navegável só pausa pelo botão, e o "Retomar" dele volta sempre a "aguardando tentativa"
+
+**Confirmado por:** leitura de código
+
+*Resumo simples:* no protótipo clicável das telas, a partida só pausa pelo botão de pausar — nada
+simula o tempo sem tentativa vencendo —, e "Retomar" leva sempre a "aguardando tentativa", não à
+situação em que a partida parou. No aplicativo, o tempo vencido leva à mesma tela de Sessão pausada,
+e "Retomar" volta à situação guardada.
+
+*Detalhe técnico:*
+- [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>), decisões 1 e 4:
+  a ociosidade vencida leva à Sessão pausada, e "Retomar" volta exatamente à situação guardada da
+  tela de jogo.
+- [`design/prototipo-navegavel.js`](<../design/prototipo-navegavel.js>): o tempo de ociosidade só é
+  guardado (`TEMPO_OCIOSIDADE_EXEMPLO_SEGUNDOS`, `estado.tempoOciosidadeSegundos`, na tela de
+  Configuração), sem nada que conte o tempo; durante o jogo, a única entrada em `paused` é o botão
+  "Pausar" (`renderizarSessionScreen`); "Retomar" (`telaSessaoPausada`) vai sempre pra
+  `AwaitingAttempt`.
+- O "Retomar" direto pra `AwaitingAttempt` já aparece, como fato do protótipo, no achado de
+  [27-12-2026](<#2026-12-27-prototipo-navegavel-tambem-para-na-referencia>).
+- O comentário do topo de `MotorApp.kt` e a tabela de encadeamento de
+  [architecture.md, Ponto de entrada real (MotorApp)](<architecture.md#ponto-de-entrada-real-motorapp>)
+  conferem o encadeamento com o protótipo — vale pro caminho do botão de pausar, não pro da
+  ociosidade.
+- Sem correção nesta tarefa — parte da pendência sobre o protótipo navegável, em
+  [tasks.md](<tasks.md#em-aberto>).
+
+### <a id="2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose"></a>2026-12-29 — Um teste de `MotorAppTest.kt` falhou uma vez com erro de linha de execução do Compose, e passou ao rodar de novo
+
+**Confirmado por:** teste ao vivo
+
+*Resumo simples:* um teste da ligação da leitura de peça caiu uma vez com um erro interno da
+biblioteca de telas, sem nenhuma conferência do próprio teste chegar a falhar; rodado de novo, sem
+mudança no código que ele percorre, passou. Um teste que falha sozinho de vez em quando pode tanto
+esconder um problema quanto apontar um que não existe.
+
+*Detalhe técnico:*
+- Teste: `decisions0057 - sessao que termina com o pedido de permissao pendente desliga so a
+  leitura por NFC, e a seguinte liga de novo` (`MotorAppTest.kt`) — pausa a sessão, sai pela
+  Sessão pausada e começa outra.
+- Erro: `android.view.ViewRootImpl$CalledFromWrongThreadException` (`ViewRootImpl.java:11357`),
+  seguido de `java.lang.ArrayIndexOutOfBoundsException` (`SlotTable.kt:4483`, do Compose) —
+  nenhum `AssertionError`.
+- Uma falha só, entre dezenas de execuções de `MotorAppTest.kt` no mesmo dia; em todas as outras,
+  esse teste passou.
+- Execuções de teste em que isso apareceu:
+  [analysis.md](<analysis.md#2026-12-29-verificacao-dos-testes-de-decisions-0059-e-0060-com-erros-plantados>).
+- Causa não confirmada.
+- Sem correção nesta tarefa — pendência em [tasks.md](<tasks.md#em-aberto>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1142,5 +1220,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.24.0 | 22-12-2026 | Achado novo: peça lida com a referência à mostra é ignorada, e nada leva a sessão adiante dali (sem correção, pendência nova). | Leitura de código ao escrever o teste de sessão real de [decisions/0056](<../decisions/0056-copia-escondida-guarda-o-registro-da-sessao.md>) |
 | 0.25.0 | 27-12-2026 | Cinco achados novos, sem correção: o protótipo navegável também para na referência, sem nenhuma peça a simular ali, e pula a referência ao continuar pro próximo evento; sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão; num aparelho com Android 16, o topo das telas fica por baixo da barra de status; textos e ícone de pausar escuros sobre o fundo escuro, no tema escuro; com a referência à mostra e o NFC desligado, nenhum aviso aparece. Os quatro primeiros com pendência nova; o quinto, parte da pendência do aviso na tela de referência. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 | 0.26.0 | 28-12-2026 | Sete achados novos, todos sobre código anterior a decisions/0057: pedido de permissão de Bluetooth interrompido contava como concedido, e depois de sair ou de terminar, a sessão continuava recebendo a peça lida, contra decisions/0052, ponto 3 — os dois com o mecanismo atual em `architecture.md`; e cinco com pendência nova — com a sessão pausada, a peça lida continua chegando à sessão; a ociosidade marca a sessão como pausada sem mudar a tela de jogo, e a peça seguinte conta como tentativa; a peça lida por NFC chega à sessão fora da linha principal do aplicativo; girar o aparelho no meio de uma sessão perde a sessão, com o relógio de ociosidade dela ainda correndo; "Sair da sessão", na tela de Sessão pausada, não pede confirmação nem gera o relatório. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
+| 0.27.0 | 28-12-2026 | Três achados novos: "Retomar", com a sessão ainda na memória, não tirava a sessão da pausa nem religava o relógio de ociosidade — com o mecanismo atual em `architecture.md`; o protótipo navegável só pausa pelo botão, com o "Retomar" dele sempre em "aguardando tentativa" — parte da pendência sobre o protótipo; e um teste de `MotorAppTest.kt` falhou uma vez com erro de linha de execução do Compose, e passou ao rodar de novo — pendência nova. | Implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

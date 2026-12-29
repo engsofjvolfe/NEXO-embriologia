@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Pitfalls |
-| Versão | 0.16.0 |
-| Data | 16-12-2026 |
+| Versão | 0.17.0 |
+| Data | 29-12-2026 |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
 > — pra não redescobrir o mesmo problema depois. Registrado conforme
@@ -368,6 +368,25 @@ edição que acabou de acontecer. Sem isso, um diagnóstico inteiro pode ser fei
 velho, parecendo um bug de lógica que na verdade nunca existiu -- foi exatamente o que aconteceu ao
 investigar [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>).
 
+### <a id="2026-12-29-rodadas-seguidas-de-teste-podem-esgotar-o-tmp-nesta-maquina"></a>2026-12-29 — Rodadas seguidas de teste podem esgotar o `/tmp` nesta máquina, e os testes passam a falhar por causa da máquina, não do código
+
+*Resumo simples:* o disco onde fica a pasta temporária `/tmp` tem limite de quantos arquivos
+cabem nele, não só de tamanho. Depois de muitas rodadas seguidas de teste no mesmo dia, esse
+limite acabou: testes de tela passaram a falhar sem relação com o código testado, e o terminal do
+Claude Code parou de rodar qualquer comando, até o `/tmp` ser liberado.
+
+*Detalhe técnico:* confirmado ao vivo, depois de dezenas de execuções de
+`gradlew :app:testDebugUnitTest` no mesmo dia: o aviso do Claude Code dizia que o volume de
+`/tmp/claude-1000` tinha 1 inode livre (inode: a entrada que cada arquivo ou pasta ocupa no disco,
+qualquer que seja o tamanho). Na mesma execução, 12 testes de `MotorAppTest.kt` falharam com
+`java.lang.RuntimeException` em `TempDirectory.java`, causada por
+`java.nio.file.FileSystemException` — o Robolectric não conseguiu criar a pasta temporária de cada
+teste —, ao lado de falhas de asserção de verdade; em seguida, nenhum comando de terminal rodou
+mais, por falta de lugar pro arquivo que guarda a saída. O que ocupava os inodes não foi
+confirmado; liberar espaço no `/tmp` resolveu, e as execuções seguintes não repetiram o problema.
+Uma falha com `FileSystemException` em `TempDirectory` não diz nada sobre o código testado: a
+execução inteira precisa ser repetida depois de liberar espaço, nunca contada como resultado.
+
 ## Referências
 
 Fontes citadas nas armadilhas acima, no formato definido pela norma
@@ -411,5 +430,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.14.0 | 16-12-2026 | Armadilha de 15-12-2026 (`gradlew` sem permissão de execução) passa a citar a armadilha irmã de 15-08-2026 (`local.properties`) por link markdown, em vez de só prosa solta. | Achado na revisão de PR (revisor-referencias-cruzadas) |
 | 0.15.0 | 16-12-2026 | Acrescentada a armadilha de `captureToImage()` exigir `@GraphicsMode(NATIVE)`, nunca disponível no modo padrão (`LEGACY`) deste módulo. | Achado ao fortalecer o teste do estado "Referência" pra conferir o pixel de verdade exibido na tela |
 | 0.16.0 | 19-12-2026 | Acrescentada a armadilha da checagem "já está atualizado" do Gradle não ser confiável nesta máquina, rodando teste contra bytecode velho sem avisar. | Achado durante a investigação de uma falha de teste de [decisions/0053](<../decisions/0053-mecanismo-de-pedido-de-permissao-de-bluetooth.md>) que, na verdade, nunca existiu |
+| 0.17.0 | 29-12-2026 | Acrescentada a armadilha de rodadas seguidas de teste esgotarem o `/tmp` nesta máquina, com testes falhando por causa da máquina, não do código. | Achado ao vivo, nesta máquina |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

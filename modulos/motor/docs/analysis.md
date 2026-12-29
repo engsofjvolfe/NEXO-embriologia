@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.41.0 |
-| Data | 28-12-2026 |
+| Versão | 0.42.0 |
+| Data | 29-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -2102,6 +2102,62 @@ leitura do código explica por quê.
 - Lidos então [decisions/0024](<../decisions/0024-mecanismo-do-gatilho-de-ociosidade.md>),
   `SessionViewModel.kt` e `MotorApp.kt`: o que mostram está no achado, não repetido aqui.
 
+### <a id="2026-12-29-verificacao-dos-testes-de-decisions-0059-e-0060-com-erros-plantados"></a>2026-12-29 — Verificação dos testes de decisions/0059 e de decisions/0060 com erros plantados a partir das regras
+
+**Levou a:** [findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>)
+e [pitfalls.md#2026-12-29-rodadas-seguidas-de-teste-podem-esgotar-o-tmp-nesta-maquina](<pitfalls.md#2026-12-29-rodadas-seguidas-de-teste-podem-esgotar-o-tmp-nesta-maquina>)
+
+*Resumo simples:* pra saber se os testes de
+[decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e
+[decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) provam as regras
+das duas decisões — e não só repetem o que o código já faz —, cada regra recebe um erro plantado
+de propósito no código, um por rodada, desfeito logo depois, e os testes rodam contra ele. A lista
+de erros sai das regras, nunca dos testes. Todo erro que muda algo visível derruba pelo menos um
+teste.
+
+*Detalhe técnico:*
+- Ao desenhar as duas decisões (28-12-2026), o "Retomar" da Sessão pausada e o protótipo navegável
+  foram lidos contra RF-PAU-01 e EI-PAU-06: o que a leitura mostrou está em
+  [findings.md, "Retomar"](<findings.md#2026-12-28-retomar-com-a-sessao-na-memoria-nao-tirava-a-sessao-da-pausa>)
+  e em
+  [findings.md, protótipo](<findings.md#2026-12-28-prototipo-navegavel-sem-o-caminho-da-ociosidade>),
+  não repetido aqui.
+- Lista de erros: montada a partir do texto das duas decisões, antes de abrir os testes — pra cada
+  regra, o erro mais provável de alguém cometer ao escrever o código, às vezes mais de um (como "só
+  a pausa pelo botão ignora a peça" e "só a ociosidade ignora a peça", pra regra que vale "pelo
+  botão ou pela ociosidade"): 36 erros, nos dois arquivos de código (`SessionViewModel.kt` e
+  `MotorApp.kt`).
+- Um erro por rodada, pra que cada falha aponte uma regra só e um erro não esconda outro. Cada erro
+  é aplicado e desfeito logo depois — por edição direta, ou por `git apply` e `git apply -R` no
+  mesmo comando dos testes —, com a impressão digital dos dois arquivos (`git hash-object`)
+  conferida depois de cada rodada contra a de antes da primeira.
+- Compilação forçada a cada rodada (`:app:compileDebugKotlin --rerun`,
+  `:app:testDebugUnitTest --rerun`), pela
+  [armadilha do Gradle nesta máquina](<pitfalls.md#2026-12-19-gradle-up-to-date-nao-confiavel-nesta-maquina>);
+  a impressão digital depois de aplicar o erro, diferente da original, confirma que a rodada roda
+  com ele.
+- Cada rodada roda as três classes de teste ligadas ao assunto — a do `SessionViewModel`, a do
+  `MotorApp` e a da `MainActivity` com o `MotorApp` —, e a que não derrubar nenhuma delas roda de
+  novo com todos os testes do módulo `app`.
+- Qual teste prova qual regra está no nome de cada teste, que cita a decisão e o ponto
+  (`decisions0059 decisao 3`, por exemplo), em `SessionViewModelTest.kt` e `MotorAppTest.kt`.
+- Ficam fora da lista, por não mudarem nada visível: a ordem das duas checagens da decisão 1 de
+  decisions/0059; recomeçar o relógio na dica ou na sugestão de estudo, que só aparecem logo
+  depois de uma tentativa, no mesmo instante em que ela recomeça o relógio; "Retomar" chamar a
+  retomada antes ou depois de trocar de tela, mudanças que o Compose aplica juntas; e o botão de
+  pausar trocar de tela ele mesmo, além do caminho único de decisions/0060, decisão 3. Um erro da
+  lista também não muda nada visível: pausar pelo botão com o pedido de saída aberto — com a
+  confirmação de saída na tela, o botão de pausar não existe (`SessionGameScreen.kt`).
+- Falha sem nenhuma asserção, por pasta temporária ou por linha de execução do Compose, não conta
+  como resultado da rodada: ver
+  [pitfalls.md](<pitfalls.md#2026-12-29-rodadas-seguidas-de-teste-podem-esgotar-o-tmp-nesta-maquina>)
+  e
+  [findings.md](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>).
+- Limite do método: os testes e a lista de erros são da mesma tarefa, e a lista cobre os erros
+  mais prováveis de cada regra, não todo erro possível.
+- Suíte: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --rerun-tasks`,
+  `BUILD SUCCESSFUL`, com o código na mesma impressão digital de antes das rodadas.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -2152,5 +2208,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.39.0 | 21-12-2026 | Acrescentada a releitura da lacuna deixada por `decisions/0054` contra `EI-REG-05`/`EI-REG-06` — texto de `EI-REG-06` lido no singular (reabrir a sessão mais recente, não histórico de várias), preocupação de privacidade já coberta por regra existente, mecanismo de guarda escondida já testado em `decisions/0046`, nenhuma pesquisa externa necessária. | Resolução de [decisions/0055](<../decisions/0055-copia-automatica-escondida-do-relatorio-mais-recente.md>) |
 | 0.40.0 | 27-12-2026 | Acrescentadas duas investigações: a pesquisa sobre a peça lida com a referência à mostra, feita a partir dos documentos aprovados — tentativa de verdade, nunca só um gesto que dispensa a referência; dois pontos vizinhos sem decisão viram pendência própria; protótipo navegável parado no mesmo ponto —; e o teste num aparelho de verdade, com a leitura do código que liga o NFC à sessão. Acrescentada a convenção dos códigos citados no documento. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" |
 | 0.41.0 | 28-12-2026 | Acrescentadas três investigações: a feita na implementação de decisions/0057 — o retorno do pedido de permissão de Bluetooth, conferido em três fontes oficiais, e até quando a sessão recebe a peça lida —; a do código anterior a ela — as saídas da sessão, já com regra em decisions/0052, e três pontos vizinhos (linha de execução da peça lida, tela recriada, "Sair da sessão" na Sessão pausada), com as fontes oficiais lidas —; e a da ociosidade vista numa sessão real, num celular de verdade, que marca a sessão como pausada sem nada mudar na tela. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
+| 0.42.0 | 29-12-2026 | Acrescentada a verificação dos testes de decisions/0059 e de decisions/0060 com erros plantados a partir das regras das duas ADRs. | Implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

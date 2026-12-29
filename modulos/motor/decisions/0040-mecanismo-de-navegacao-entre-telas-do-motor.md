@@ -66,6 +66,19 @@ Nenhuma dependência nova declarada em `gradle/libs.versions.toml`. `app/ui/Moto
 existir, testável (`MotorAppTest.kt`, decisions/0037), cobrindo o ponto de entrada real
 (`EI-NAV-01`/`EI-NAV-02`) e o encadeamento entre as telas já escritas.
 
+**Nota de acompanhamento — 28-12-2026:**
+
+*Resumo simples:* a troca da tela de jogo pra tela de Sessão pausada deixa de acontecer dentro do
+botão de pausar: passa a seguir o estado da partida, pra a mesma tela aparecer também quando o tempo
+sem tentativa vence. O mecanismo desta ADR — um tipo fechado guardado num estado local, sem
+biblioteca de navegação — não muda.
+
+*Detalhe técnico:* a decisão 2 desta ADR (cada transição é uma atribuição direta dentro do próprio
+callback da tela) foi substituída, só na troca de `AppScreen.Game` pra `AppScreen.Paused`, por
+[decisions/0060](0060-ociosidade-leva-a-tela-de-sessao-pausada.md), decisão 3: `MotorApp()`
+atribui `AppScreen.Paused` quando o campo `paused` do estado da sessão em curso fica verdadeiro,
+pelo botão ou pela ociosidade. As demais transições e as decisões 1 e 3 continuam valendo.
+
 ## Referências
 
 Fonte externa consultada para embasar esta decisão, no formato definido pela norma ABNT NBR 6023

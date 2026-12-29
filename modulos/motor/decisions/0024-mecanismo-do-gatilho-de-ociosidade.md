@@ -147,6 +147,24 @@ todo o resto do lado `app` do `ViewModel` — sem teste automatizado,
 mesma pendência "Decidir ferramenta de teste pro módulo `app`" já
 registrada em `tasks.md`.
 
+**Nota de acompanhamento — 28-12-2026:**
+
+*Resumo simples:* o relógio passa a contar só com a partida em curso e a recomeçar
+também quando a pessoa retoma uma partida pausada; e, quando ele vence, a tela
+passa à de "Sessão pausada". O mecanismo do relógio, que esta ADR decidiu — uma
+corrotina em `viewModelScope` —, não muda.
+
+*Detalhe técnico:* o ponto 2 desta ADR (o que liga e o que recomeça o relógio) foi
+substituído por
+[decisions/0059](0059-sessao-pausada-ignora-a-peca-lida.md), decisão 3: o relógio
+conta só com a sessão em curso e recomeça também a cada retomada
+(`onResumeRequested`) — e, por isso, o `Job` do ponto 1 passa a ser relançado
+também na retomada, não só a cada tentativa nova. O que a tela mostra quando o
+prazo vence, que esta ADR não tratava:
+[decisions/0060](0060-ociosidade-leva-a-tela-de-sessao-pausada.md). O resto do
+ponto 1 (um único `Job` em `viewModelScope`, nunca mais de um relógio ao mesmo
+tempo) e os pontos 3, 4 e 5 continuam valendo.
+
 ## Referências
 
 Fontes externas citadas no Contexto, no formato definido pela norma

@@ -8,6 +8,7 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,8 +121,9 @@ internal fun importPickedContentPackage(context: Context, uri: Uri): ImportScree
  * (EI-NAV-02), e encadeia as telas de navegação com a tela de jogo. Mecanismo decidido em
  * decisions/0040. Encadeamento de pausar/sair confere com o protótipo navegável já validado
  * (decisions/0036): pausar leva à tela de Sessão pausada (DA-RET-01), sair confirmado leva ao
- * Resultado (DA-RET-14, EI-PAU-04), nunca direto à Navegação. Gatilho de Consentimento e de
- * Importar conteúdo: decisions/0045.
+ * Resultado (DA-RET-14, EI-PAU-04), nunca direto à Navegação. A ociosidade vencida leva à mesma
+ * Sessão pausada (decisions/0060) -- caminho que o protótipo não tem (findings.md). Gatilho de
+ * Consentimento e de Importar conteúdo: decisions/0045.
  *
  * A Navegação lê `listStoredContentInstances` de verdade (decisions/0046, decisions/0048); tocar
  * num evento real resolve a seleção de verdade e monta uma sessão real (decisions/0048) -- só o
@@ -321,6 +323,9 @@ fun MotorApp(
         is AppScreen.Paused -> PausedSessionScreen(
             eventName = screen.eventName,
             onResumeRequested = {
+                // decisions/0059, decisão 4: com a sessão ainda na memória, "Retomar" tira ela da
+                // pausa antes de voltar à tela de jogo.
+                activeSession?.viewModel?.onResumeRequested()
                 gameUiState = conteudoInicialDeEstadoDeJogo()
                 current = AppScreen.Game
             },
@@ -460,6 +465,12 @@ fun MotorApp(
             val session = activeSession
             if (session != null) {
                 val uiState by session.viewModel.uiState.collectAsState()
+                // decisions/0060, decisão 3: a tela segue o estado da sessão -- pausada pelo botão
+                // ou pela ociosidade, vai pra Sessão pausada pelo mesmo caminho.
+                val paused = uiState.paused
+                LaunchedEffect(paused) {
+                    if (paused) current = AppScreen.Paused(session.viewModel.currentEventName())
+                }
                 SessionGameScreen(
                     uiState = uiState,
                     onScreenAcknowledged = session.viewModel::onScreenAcknowledged,
@@ -479,10 +490,7 @@ fun MotorApp(
                     onExitRequested = session.viewModel::onExitRequested,
                     onExitCancelled = session.viewModel::onExitCancelled,
                     onExitConfirmed = { finishSessionAndShowResult(session) },
-                    onPauseRequested = {
-                        session.viewModel.onPauseRequested()
-                        current = AppScreen.Paused(session.viewModel.currentEventName())
-                    },
+                    onPauseRequested = session.viewModel::onPauseRequested,
                     readFrameImage = { path -> readStoredFrameImage(context, session.instanceName, path) },
                     bluetoothPermissionRationaleVisible = bluetoothPermissionRationaleVisible,
                     onRequestBluetoothPermission = ::requestBluetoothPermission,

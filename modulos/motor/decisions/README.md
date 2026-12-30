@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Decisions — Índice |
-| Versão | 0.33.0 |
-| Data | 28-12-2026 |
+| Versão | 0.34.0 |
+| Data | 30-12-2026 |
 
 > Decisões (ADR) específicas deste módulo — um arquivo por decisão,
 > numerado (`0001-titulo-curto.md`, `0002-...`).
@@ -100,6 +100,7 @@
 | [0058](0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md) | Tela de fundo dos testes de MotorApp() e da ligação real com MainActivity |
 | [0059](0059-sessao-pausada-ignora-a-peca-lida.md) | A sessão pausada ignora a peça lida, e "Retomar" tira a sessão da pausa |
 | [0060](0060-ociosidade-leva-a-tela-de-sessao-pausada.md) | Ociosidade vencida leva à mesma tela de Sessão pausada do botão de pausar |
+| [0061](0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md) | Testes de tela montados pela versão v2 da ferramenta de teste do Compose |
 
 ## Controle de versão
 
@@ -147,5 +148,6 @@ pelo ADR-NNNN). -->
 | 0.31.0 | 22-12-2026 | ADR 0055 acrescentada ao índice, retroativamente — já existia como arquivo desde a tarefa que a criou, mas nunca tinha entrado nesta lista. ADR 0056 acrescentada. | Checagem mecânica ao abrir este arquivo pra acrescentar a ADR 0056 |
 | 0.32.0 | 28-12-2026 | ADRs 0057 e 0058 acrescentadas ao índice. | Resolução de [decisions/0057](0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md) e de [decisions/0058](0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md) |
 | 0.33.0 | 28-12-2026 | ADRs 0059 e 0060 acrescentadas ao índice. | Resolução de [decisions/0059](0059-sessao-pausada-ignora-a-peca-lida.md) e de [decisions/0060](0060-ociosidade-leva-a-tela-de-sessao-pausada.md) |
+| 0.34.0 | 30-12-2026 | ADR 0061 acrescentada ao índice. | Resolução de [decisions/0061](0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

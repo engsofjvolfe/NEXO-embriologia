@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Architecture |
-| Versão | 0.73.0 |
-| Data | 28-12-2026 |
+| Versão | 0.74.0 |
+| Data | 30-12-2026 |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
 > pacote, fronteiras, fluxo de dados técnico. É o "como" que corresponde
@@ -717,7 +717,8 @@ da separação entre as duas leituras:
 Ferramenta de teste: Robolectric + JUnit 4
 ([decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>)). A entrega das funções
 de ligação a `MotorApp()` é conferida com a `MainActivity` de verdade aberta pelo teste
-(`createAndroidComposeRule<MainActivity>()`) —
+(`createAndroidComposeRule<MainActivity>()`, da versão v2 da ferramenta de teste do Compose —
+[decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>)) —
 [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>).
 
 #### Pacote `report` — desenho interno
@@ -954,7 +955,12 @@ e a avaliação contra as dez heurísticas de Nielsen em
 [`design/avaliacao-heuristica.md`](<../design/avaliacao-heuristica.md>).
 
 Teste de tela: Robolectric, como teste local (sem aparelho nem
-emulador), com `createComposeRule()` — mesma versão de Robolectric já
+emulador), com `createComposeRule()` da versão v2 da ferramenta de teste
+do Compose (`androidx.compose.ui.test.junit4.v2`) — nela, o resto de um
+trabalho que a tela manda pra uma linha de fundo entra numa fila e roda
+na linha principal do teste, como no aplicativo de verdade, ver
+[decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>)
+—, mesma versão de Robolectric já
 fixada em [decisions/0025](<../decisions/0025-ferramenta-de-teste-do-modulo-app.md>),
 mesma pasta (`test`, nunca `androidTest`) dos demais testes de `app` —
 ver [decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>).
@@ -1304,8 +1310,10 @@ atrás de um exemplo silencioso.
 
 Ferramenta de teste: Robolectric, mesma de toda tela em Compose
 ([decisions/0037](<../decisions/0037-ferramenta-de-teste-das-telas-compose.md>)), com a tela de fundo
-genérica aberta ao teste (`createAndroidComposeRule<ComponentActivity>()`), que confere e responde o
-pedido de permissão de Bluetooth —
+genérica aberta ao teste (`createAndroidComposeRule<ComponentActivity>()`, da versão v2 da
+ferramenta de teste do Compose —
+[decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>)), que
+confere e responde o pedido de permissão de Bluetooth —
 [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>).
 
 #### Esqueleto mínimo e versões de build
@@ -1532,5 +1540,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.71.0 | 27-12-2026 | Seção "Ligação com o núcleo do motor" ganha o tratamento da peça lida com a referência à mostra — vira tentativa pelo mesmo caminho de "aguardando tentativa", recomeça o relógio de ociosidade, nenhuma das duas situações avança por toque —, com ponteiro pra pendência da peça lida com outra situação da tela de jogo à mostra. Seção "Ponto de entrada real (MotorApp)" ganha a segunda limitação explícita: sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver [analysis.md](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) |
 | 0.72.0 | 28-12-2026 | Seção "Pacote `connectivity`": as quatro funções de ligação de `MainActivity` ganham nome e o que cada uma faz, uma por leitura — o vínculo com o `BleAccessoryService` passa a acontecer na ativação do acessório por Bluetooth; a ferramenta de teste ganha a conferência da entrega dessas funções com a `MainActivity` de verdade (decisions/0058). Seção "Ligação com o núcleo do motor": a lista das interfaces que `SessionViewModel` implementa ganha `RadioStateListener` (decisions/0044). Seção "Ponto de entrada real (MotorApp)": `MotorApp()` passa a ter dois pares de parâmetros, um por leitura — NFC ligado assim que a sessão existe, acessório por Bluetooth só com a permissão concedida —, e a checagem de permissão passa a valer só pro par do acessório, a mesma antes do pedido e no retorno dele; `activeSession` deixa de existir em toda saída da sessão (saída confirmada, fim sem próximo evento, "Sair da sessão" na Sessão pausada), desfazendo as duas ligações; a frase que abre a lista de limitações deixa de citar as duas já resolvidas antes (`SessionViewModel` nunca instanciado dentro de `MotorApp()`, `AppScreen.Consent` com texto fixo); a limitação sobre o NFC sem a permissão de Bluetooth sai da lista, e entra outra: com a sessão pausada, a peça lida continua chegando à sessão; a ferramenta de teste de `MotorApp()` passa a ser a tela de fundo genérica aberta ao teste (decisions/0058). | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
 | 0.73.0 | 28-12-2026 | Seção "Ligação com o núcleo do motor": com a sessão pausada, pelo botão ou pela ociosidade, a peça lida é ignorada; método novo `onResumeRequested`, que tira a sessão da pausa e recomeça o relógio de ociosidade; o relógio conta só com a sessão em curso, recomeçando também a cada retomada; `SessionUiState` ganha o campo `paused`. Seção "Ponto de entrada real (MotorApp)": a tabela de encadeamento passa a levar à Sessão pausada pelos dois gatilhos (botão de pausar e ociosidade vencida), com "Retomar" chamando `onResumeRequested`; pausar não desfaz as ligações de leitura; a limitação "com a sessão pausada, a peça lida continua chegando à sessão" sai da lista, que fica com uma limitação só; registrado que o protótipo navegável, contra o qual a tabela foi conferida, só tem o caminho do botão de pausar. | Resolução de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
+| 0.74.0 | 30-12-2026 | As três menções às funções de montar o teste de tela ("Pacote `connectivity`", "Interface", "Ponto de entrada real (MotorApp)") passam a citar a versão v2 da ferramenta de teste do Compose. | Resolução de [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

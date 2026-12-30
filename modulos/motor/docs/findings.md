@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Findings |
-| Versão | 0.27.0 |
-| Data | 28-12-2026 |
+| Versão | 0.28.0 |
+| Data | 30-12-2026 |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
 > sobre este módulo — cada entrada datada.
@@ -1183,6 +1183,39 @@ esconder um problema quanto apontar um que não existe.
 - Causa não confirmada.
 - Sem correção nesta tarefa — pendência em [tasks.md](<tasks.md#em-aberto>).
 
+### <a id="2026-12-30-nos-testes-de-tela-o-trabalho-de-fundo-da-tela-continuava-fora-da-linha-principal"></a>2026-12-30 — Nos testes de tela, o resto de um trabalho que a tela mandava pra uma linha de fundo continuava nessa linha, diferente do aplicativo de verdade
+
+**Confirmado por:** leitura de código e teste ao vivo
+
+*Resumo simples:* o aplicativo faz mais de uma coisa ao mesmo tempo, cada uma numa "linha de
+execução"; só a principal pode mexer na tela. Quando a tela manda um trabalho pra uma linha de
+fundo — carregar uma imagem, ler ou gravar um arquivo —, no aplicativo de verdade o resto do
+trabalho volta pra linha principal. Nos testes de tela, montados pelo jeito antigo da ferramenta de
+teste, esse resto muitas vezes continuava na linha de fundo. A falha isolada de
+[29-12-2026](<#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>)
+não voltou ao repetir o roteiro dela, e a ligação entre as duas coisas não se confirmou.
+
+*Detalhe técnico:*
+- Os nove arquivos de teste de tela (`MotorAppTest.kt`, `MainActivityMotorAppTest.kt`,
+  `ConsentScreenTest.kt`, `ImportContentScreenTest.kt`, `NavigationScreenTest.kt`,
+  `PausedSessionScreenTest.kt`, `ResultScreenTest.kt`, `SessionConfigurationScreenTest.kt`,
+  `SessionGameScreenTest.kt`) montavam o ambiente com `createComposeRule`/`createAndroidComposeRule`
+  de `androidx.compose.ui.test.junit4` — a versão v1, marcada pela própria biblioteca (Compose
+  1.12.0) como ultrapassada, que usa `UnconfinedTestDispatcher` como distribuidor da composição.
+- Visto ao vivo em `MotorAppTest.kt`: depois de `withContext(Dispatchers.Default)` em
+  `ReferenceContent` (`SessionGameScreen.kt`) e de cada leitura e gravação da escolha de
+  consentimento em `MotorApp()` (`consentChoiceFlow`, `saveConsentChoice`, `ConsentPreference.kt`),
+  o código seguinte rodava em "DefaultDispatcher-worker-N", e a biblioteca aplicava ali mesmo as
+  mudanças de estado (`Snapshot.sendApplyNotifications()`, `ApplyingContinuationInterceptor`). A
+  composição em si, sempre na linha principal.
+- Fora dos testes, a composição usa `AndroidUiDispatcher.CurrentThread`
+  (`createLifecycleAwareWindowRecomposer`): o resto do trabalho volta pra linha da tela.
+- O guia oficial de migração diz que a v1, "unlike production behavior", pode "inadvertently mask
+  real timing issues or race conditions".
+- Investigação, fontes e as tentativas de reproduzir: [analysis.md](<analysis.md#2026-12-30-investigacao-da-falha-isolada-de-motorapptest>),
+  não repetidas aqui.
+- Mecanismo atual, com a v2: [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>).
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -1221,5 +1254,6 @@ reescrever) também conta como mudança de conteúdo real. -->
 | 0.25.0 | 27-12-2026 | Cinco achados novos, sem correção: o protótipo navegável também para na referência, sem nenhuma peça a simular ali, e pula a referência ao continuar pro próximo evento; sem a permissão de Bluetooth, a leitura por NFC também não chega na sessão; num aparelho com Android 16, o topo das telas fica por baixo da barra de status; textos e ícone de pausar escuros sobre o fundo escuro, no tema escuro; com a referência à mostra e o NFC desligado, nenhum aviso aparece. Os quatro primeiros com pendência nova; o quinto, parte da pendência do aviso na tela de referência. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 | 0.26.0 | 28-12-2026 | Sete achados novos, todos sobre código anterior a decisions/0057: pedido de permissão de Bluetooth interrompido contava como concedido, e depois de sair ou de terminar, a sessão continuava recebendo a peça lida, contra decisions/0052, ponto 3 — os dois com o mecanismo atual em `architecture.md`; e cinco com pendência nova — com a sessão pausada, a peça lida continua chegando à sessão; a ociosidade marca a sessão como pausada sem mudar a tela de jogo, e a peça seguinte conta como tentativa; a peça lida por NFC chega à sessão fora da linha principal do aplicativo; girar o aparelho no meio de uma sessão perde a sessão, com o relógio de ociosidade dela ainda correndo; "Sair da sessão", na tela de Sessão pausada, não pede confirmação nem gera o relatório. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
 | 0.27.0 | 28-12-2026 | Três achados novos: "Retomar", com a sessão ainda na memória, não tirava a sessão da pausa nem religava o relógio de ociosidade — com o mecanismo atual em `architecture.md`; o protótipo navegável só pausa pelo botão, com o "Retomar" dele sempre em "aguardando tentativa" — parte da pendência sobre o protótipo; e um teste de `MotorAppTest.kt` falhou uma vez com erro de linha de execução do Compose, e passou ao rodar de novo — pendência nova. | Implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
+| 0.28.0 | 30-12-2026 | Achado novo: nos testes de tela, montados pela versão v1 da ferramenta de teste do Compose, o resto de um trabalho que a tela mandava pra uma linha de fundo continuava nessa linha, diferente do aplicativo de verdade — com o mecanismo atual em decisions/0061. | Investigação da pendência "Investigar a falha que um teste de `MotorAppTest.kt` teve uma vez..." — ver [analysis.md](<analysis.md#2026-12-30-investigacao-da-falha-isolada-de-motorapptest>); implementação de [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

@@ -110,6 +110,16 @@ decide os dois; pra uma tela testada sozinha, o ponto 2 continua valendo.
 (`createAndroidComposeRule<MainActivity>()`): o "nunca `createAndroidComposeRule<Activity>()`" do
 ponto 2. Continuam valendo: os pontos 1, 3, 4 e 5, e o ponto 2 pra todo teste de tela isolada.
 
+**Nota de acompanhamento — 30-12-2026:**
+
+*Resumo simples:* a função de montar o teste de tela do ponto 2 passa a ser a da versão nova da
+ferramenta de teste do Compose (a v2), no lugar da antiga, que a própria ferramenta marca como
+ultrapassada — [decisions/0061](0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md). A
+escolha da função em si não muda.
+
+*Detalhe técnico:* `createComposeRule()` passa a vir de `androidx.compose.ui.test.junit4.v2`, nunca
+de `androidx.compose.ui.test.junit4`. Continuam valendo os pontos 1 a 5 e a nota de 28-12-2026.
+
 ## Referências
 
 Fontes externas consultadas para embasar esta decisão, no formato definido pela norma ABNT NBR 6023

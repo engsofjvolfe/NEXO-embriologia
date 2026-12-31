@@ -106,6 +106,17 @@ Alternativas consideradas:
   a permissão de Bluetooth, a peça lida chega à sessão como tentativa, e a
   saída desfaz as ligações (decisions/0057; decisions/0052, ponto 3).
 
+**Nota de acompanhamento — 30-12-2026:**
+
+*Resumo simples:* as duas funções dos pontos 2 e 3 passam a ser as da versão
+nova da ferramenta de teste do Compose (a v2) —
+[decisions/0061](0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md).
+A escolha da tela de fundo de cada teste não muda.
+
+*Detalhe técnico:* `createAndroidComposeRule<ComponentActivity>()` e
+`createAndroidComposeRule<MainActivity>()` passam a vir de
+`androidx.compose.ui.test.junit4.v2`. Os pontos 1 a 4 continuam valendo.
+
 ## Referências
 
 Fontes externas consultadas para embasar esta decisão, no formato definido pela

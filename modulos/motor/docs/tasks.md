@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Tasks |
-| Versão | 0.94.0 |
-| Data | 28-12-2026 |
+| Versão | 0.95.0 |
+| Data | 30-12-2026 |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
 > `concept.md`/`architecture.md`, antes de mexer em qualquer coisa.
@@ -47,19 +47,6 @@ Convenção dos códigos citados aqui:
 > mais rápido, é onde o trabalho recente se concentra); pendências do
 > acessório físico por último (`firmware`, chip leitor, homologação),
 > porque esse acessório não vai existir por enquanto.
-
-- [ ] **Investigar a falha que um teste de `MotorAppTest.kt` teve uma
-      vez, com erro de linha de execução do Compose, e que não se
-      repetiu.**
-
-      *Resumo simples:* um teste da ligação da leitura de peça caiu
-      uma vez sozinho e passou ao rodar de novo. Enquanto a causa não
-      for conhecida, uma falha dele não diz se o problema está no
-      código ou no próprio teste.
-
-      *Detalhe técnico:* achado completo em
-      [findings.md](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>).
-      Causa ainda não confirmada.
 
 - [ ] **Fazer "Sair da sessão", na tela de Sessão pausada, pedir
       confirmação e gerar o relatório, como a saída pela tela de jogo.**
@@ -633,6 +620,27 @@ Convenção dos códigos citados aqui:
 
 ## Resolvidas
 
+- [x] **Investigar a falha que um teste de `MotorAppTest.kt` teve uma
+      vez, com erro de linha de execução do Compose, e que não se
+      repetiu.** Resolvido — ver
+      [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>)
+      e o achado de origem em
+      [findings.md](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>);
+      a diferença de ambiente achada na investigação, em
+      [findings.md](<findings.md#2026-12-30-nos-testes-de-tela-o-trabalho-de-fundo-da-tela-continuava-fora-da-linha-principal>).
+      A causa exata da falha segue sem confirmação — o roteiro do teste
+      rodou 251 vezes sem ela; investigação em
+      [analysis.md](<analysis.md#2026-12-30-investigacao-da-falha-isolada-de-motorapptest>).
+      Testado ao vivo: `gradlew :core:test :app:testDebugUnitTest
+      :app:assembleDebug --rerun-tasks`, `BUILD SUCCESSFUL`. Os testes
+      de tela, já na v2, também passaram por 6 erros plantados de
+      propósito no código, um por rodada, cada um tirado de uma regra
+      de decisão aceita — nunca dos próprios testes —: todo erro que
+      muda algo visível derruba pelo menos um teste. Método e o que
+      fica de fora em
+      [analysis.md](<analysis.md#2026-12-30-testes-de-tela-na-versao-v2-conferidos-com-erros-plantados>).
+      Sem teste num celular de verdade: a troca é só nos testes, o
+      aplicativo instalado não muda.
 - [x] **Decidir quando a leitura de peça deixa de chegar à sessão
       pausada.** Resolvido — ver
       [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>)
@@ -1381,5 +1389,6 @@ como mudança de conteúdo real. -->
 | 0.92.0 | 27-12-2026 | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa" movida para Resolvidas. Sete pendências novas no topo de "Em aberto": leitura por NFC sem a permissão de Bluetooth; botão "Pular peça" e aviso de conexão na tela de referência; peça lida com outra situação da tela de jogo à mostra; status "proposto" de decisions/0032; protótipo navegável parado na referência e sem referência ao continuar pro próximo evento; topo das telas por baixo da barra de status; textos e ícone de pausar escuros no tema escuro. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" — ver analysis.md, [pesquisa em documento](<analysis.md#2026-12-27-peca-lida-com-a-referencia-a-mostra-pesquisa-so-em-documento>) e [teste num aparelho de verdade](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 | 0.93.0 | 28-12-2026 | Pendência "Fazer a leitura por NFC chegar na sessão também sem a permissão de Bluetooth" resolvida — movida para Resolvidas, com ponteiro pras duas ADRs e pros dois achados ligados a ela, e com o teste num celular de verdade. Cinco pendências novas no topo de "Em aberto": sessão pausada recebendo a peça lida; tempo de ociosidade vencido sem mudar a tela de jogo; "Sair da sessão", na tela de Sessão pausada, sem confirmação nem relatório; sessão perdida ao recriar a tela; linha de execução da peça lida. | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>); resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) |
 | 0.94.0 | 28-12-2026 | Pendências "Decidir quando a leitura de peça deixa de chegar à sessão pausada" e "Decidir o que a tela mostra quando o tempo de ociosidade vence" resolvidas — movidas para Resolvidas, com ponteiro pras duas ADRs e pros achados ligados a elas, e com os testes conferidos contra erros plantados a partir das regras das duas ADRs. Pendência sobre "Sair da sessão", na tela de Sessão pausada, passa a registrar que essa tela aparece também depois do tempo sem tentativa; pendência sobre o protótipo navegável ganha o caminho da ociosidade e o "Retomar". Pendência nova no topo de "Em aberto": investigar a falha que um teste de `MotorAppTest.kt` teve uma vez. | Resolução e implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
+| 0.95.0 | 30-12-2026 | Pendência "Investigar a falha que um teste de `MotorAppTest.kt` teve uma vez..." resolvida — movida para Resolvidas, com ponteiro pra ADR nova e pros dois achados ligados a ela, a causa exata da falha ainda sem confirmação, e com os testes de tela conferidos contra erros plantados a partir das regras de cinco decisões. | Resolução e implementação de [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

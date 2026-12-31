@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Analysis |
-| Versão | 0.42.0 |
-| Data | 29-12-2026 |
+| Versão | 0.43.0 |
+| Data | 30-12-2026 |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
 > que foi lido, o que foi checado, o raciocínio seguido. Acontece junto
@@ -2158,6 +2158,162 @@ teste.
 - Suíte: `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --rerun-tasks`,
   `BUILD SUCCESSFUL`, com o código na mesma impressão digital de antes das rodadas.
 
+### <a id="2026-12-30-investigacao-da-falha-isolada-de-motorapptest"></a>2026-12-30 — Investigação da falha isolada de um teste de `MotorAppTest.kt`
+
+**Levou a:** [findings.md#2026-12-30-nos-testes-de-tela-o-trabalho-de-fundo-da-tela-continuava-fora-da-linha-principal](<findings.md#2026-12-30-nos-testes-de-tela-o-trabalho-de-fundo-da-tela-continuava-fora-da-linha-principal>)
+e [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>)
+
+*Resumo simples:* a falha que um teste do aplicativo inteiro teve uma vez, em 29-12-2026 — um erro
+de linha de execução errada mexendo na tela, seguido de um erro interno do Compose, sem nenhuma
+conferência do teste falhando —, foi investigada lendo o teste, o código que ele percorre e a
+própria biblioteca de teste, e rodando de novo o roteiro do teste que falhou. A falha não voltou, e
+o caminho exato até o erro não se confirmou. A investigação achou, porém, uma diferença real entre
+os testes de tela e o aplicativo de verdade: no jeito de montar o teste usado até então pelo
+módulo — o antigo, que a própria biblioteca marca como ultrapassado —, o resto de um trabalho que a tela manda
+pra uma linha de fundo continua nessa linha, em vez de voltar pra principal.
+
+*Detalhe técnico:*
+- O rastro completo do erro de 29-12-2026 não ficou registrado: o relatório daquela execução morava
+  na pasta de build de uma worktree já removida. Do
+  [achado de 29-12-2026](<findings.md#2026-12-29-um-teste-de-motorapptest-falhou-uma-vez-com-erro-de-linha-de-execucao-do-compose>)
+  sobra só a primeira linha de cada erro.
+- Lidos antes de rodar qualquer coisa: o teste (`decisions0057 - sessao que termina com o pedido de
+  permissao pendente desliga so a leitura por NFC, e a seguinte liga de novo`, `MotorAppTest.kt`),
+  `AppTestSteps.kt`, `ReferenceImageWait.kt`, `MotorApp.kt`, `SessionGameScreen.kt`,
+  `ConsentPreference.kt`, `ConsentScreen.kt`, `PausedSessionScreen.kt` e `SessionViewModel.kt`. No
+  roteiro desse teste (começar uma sessão, pausar, sair pela Sessão pausada, começar outra), três
+  trabalhos saem da linha principal: decodificar a imagem da referência
+  (`withContext(Dispatchers.Default)`, `ReferenceContent`), ler a escolha de consentimento
+  (`consentChoiceFlow(...).collectAsState`, DataStore) e gravar essa escolha (`saveConsentChoice`,
+  dentro de `rememberCoroutineScope().launch`, DataStore). O relógio de ociosidade do
+  `SessionViewModel` usa `viewModelScope`, na linha principal.
+- Avisos temporários, com o nome da linha de execução, nos três pontos e num `SideEffect` de
+  `MotorApp()`, com `MotorAppTest.kt` inteiro rodado (46 testes, todos passando): a composição de
+  `MotorApp()` sempre aplicada na linha principal ("SDK 36 Main Thread"); os três trabalhos, muitas
+  vezes, seguindo numa linha de fundo ("DefaultDispatcher-worker-N") depois de terminar.
+- De onde vem isso: as funções de montar o teste de `androidx.compose.ui.test.junit4` (a versão
+  v1), usadas até então pelos nove arquivos de teste de tela. A própria biblioteca, na versão em uso (Compose
+  1.12.0), avisa ao compilar: "The v2 APIs use StandardTestDispatcher instead of
+  UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather
+  than executing them immediately". Código-fonte da biblioteca (AndroidX, ramo `androidx-main`,
+  acesso em 29 dez. 2026), lido na fonte: na v1, o distribuidor da composição é um
+  `UnconfinedTestDispatcher` (`createDefaultTestDispatcher`, `ComposeUiTest.android.kt`);
+  `ApplyingContinuationInterceptor` aplica as mudanças de estado (`Snapshot.sendApplyNotifications()`)
+  logo depois de cada retomada, na linha em que ela aconteceu; `FrameDeferringContinuationInterceptor`
+  só segura as retomadas que chegam durante um quadro da tela, as outras seguem na hora. Fora dos
+  testes, a composição usa `AndroidUiDispatcher.CurrentThread` (`createLifecycleAwareWindowRecomposer`,
+  `WindowRecomposer.android.kt`, mesmo repositório): a retomada volta pra linha da tela.
+- Guia oficial de migração (Android Developers, acesso em 29 dez. 2026): na v1, a tarefa "executed
+  immediately on the current thread... Unlike production behavior, this immediate execution could
+  inadvertently mask real timing issues or race conditions that would occur in a live application";
+  "The v1 APIs are deprecated, and it's strongly recommended to migrate to the new APIs".
+- Tentativas de reproduzir, com um teste temporário (`ParameterizedRobolectricTestRunner`) repetindo
+  o roteiro do teste que falhou — somadas à rodada de `MotorAppTest.kt` inteiro, o roteiro rodou 251
+  vezes sem a falha:
+  1. 200 repetições, sem mudança nenhuma no código: nenhuma falha.
+  2. 50 repetições com uma linha de fundo chamando `Snapshot.sendApplyNotifications()` sem parar,
+     durante o roteiro inteiro — amplificação do que a biblioteca já faz de vez em quando: nenhuma
+     falha, e a composição de `MotorApp()` sempre aplicada na linha principal. Aplicar as mudanças
+     de estado fora da linha principal, sozinho, não leva ao erro.
+  3. 5 repetições com uma exceção de entrada e saída forçada logo depois de gravar a escolha de
+     consentimento, na linha de fundo — hipótese: uma gravação falhando com o `/tmp` perto de lotar,
+     como na [armadilha do mesmo dia](<pitfalls.md#2026-12-29-rodadas-seguidas-de-teste-podem-esgotar-o-tmp-nesta-maquina>):
+     o teste falha com a própria `IOException`, rastro limpo, sem o erro de linha errada nem o do
+     Compose. Sintoma diferente — hipótese descartada.
+- Hipótese que sobra, sem confirmação: no roteiro do teste que falhou, só o ambiente de teste v1 faz
+  trabalho da tela seguir fora da linha principal; o caminho dele até o erro de linha errada não foi
+  achado.
+- Os avisos temporários e a exceção forçada foram desfeitos — `git diff` vazio nos três arquivos de
+  código —, e o teste temporário, apagado.
+- De passagem, sem ligação confirmada com o `/tmp` lotado: `contentPackageZip`
+  (`ContentPackageTestFixtures.kt`) cria um `.zip` em `/tmp` a cada teste que guarda um pacote,
+  apagado só quando o processo de teste termina (`deleteOnExit`).
+
+### <a id="2026-12-30-testes-de-tela-na-versao-v2-conferidos-com-erros-plantados"></a>2026-12-30 — Testes de tela na versão v2, conferidos com erros plantados a partir das regras
+
+**Levou a:** [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>), Consequências
+
+*Resumo simples:* depois de os nove arquivos de teste de tela passarem pra versão v2 da ferramenta
+de teste, duas coisas foram conferidas. A primeira: se o resto do trabalho que a tela manda pra uma
+linha de fundo passa mesmo a rodar na linha principal do teste — passa. A segunda: se os testes
+continuam provando as regras. Na v2, esse resto entra numa fila e só roda quando o teste avança;
+uma conferência feita antes da hora poderia passar sem ver um erro. Por isso, seis regras de
+decisões já aceitas receberam, cada uma, um erro plantado de propósito no código, um por rodada,
+desfeito logo depois. A lista saiu das regras, nunca dos testes. Os seis erros derrubaram pelo
+menos um teste cada, numa conferência do próprio teste.
+
+*Detalhe técnico:*
+- Todos os testes do módulo `app`, logo depois da troca (`:app:compileDebugKotlin --rerun
+  :app:compileDebugUnitTestKotlin --rerun :app:testDebugUnitTest --rerun`): `BUILD SUCCESSFUL`,
+  sem nenhuma espera nova em teste nenhum; o aviso de função ultrapassada da v1, dado antes ao
+  compilar cada um dos nove arquivos, deixou de aparecer.
+- Os avisos temporários da
+  [investigação anterior](<#2026-12-30-investigacao-da-falha-isolada-de-motorapptest>), de novo nos
+  três pontos e no `SideEffect` de `MotorApp()`, com `MotorAppTest.kt` inteiro rodado na v2: 46
+  testes, todos passando; as 492 linhas de aviso mostram a linha principal ("SDK 36 Main Thread"),
+  nenhuma uma linha de fundo. Avisos desfeitos depois — `git restore` nos três arquivos de código,
+  `git diff` vazio.
+- As três regras de decisions/0061 (v2 em todo teste de tela; nenhum distribuidor escolhido à mão;
+  espera só pelos meios da ferramenta) dizem como o teste é montado e não mudam nada visível no
+  aplicativo: ficam registradas aqui e não entram na lista.
+- Lista de erros: tirada do texto das decisões, nunca dos testes. As decisões escolhidas são
+  conferidas pelos nove arquivos de teste e dependem de trabalho que a v2 põe na fila — efeito
+  disparado pela composição, tarefa lançada pela tela, leitura contínua de dado guardado — ou são
+  conferidas por uma ausência, o tipo de conferência que pode passar antes da hora. Pra cada
+  regra, o erro mais provável de alguém cometer ao escrever o código:
+  1. [decisions/0054](<../decisions/0054-exportar-relatorio-somente-sob-pedido-da-pessoa.md>),
+     ponto 2 e nota de 20-12-2026 (só a confirmação separada grava o relatório): tocar no nome do
+     formato já exporta. Caíram 2 testes de `ResultScreenTest.kt`, por asserção — "marcar um
+     formato sem tocar em Confirmar nao chama onExportFormatSelected" e "marcar PDF e Confirmar
+     chama onExportFormatSelected com PDF".
+  2. [decisions/0050](<../decisions/0050-acesso-a-imagem-real-pela-tela-de-jogo.md>), pontos 1 e
+     2 (a tela mostra a imagem lida do pacote guardado): a tela lê os bytes e mostra uma imagem
+     vazia no lugar. Caiu, por asserção, "Reference le a imagem de verdade a partir do caminho do
+     fotograma, nunca o texto provisorio" (`SessionGameScreenTest.kt`): esperava o vermelho da
+     imagem do pacote, achou quase branco. Caíram também 29 testes de `MotorAppTest.kt`, nenhum
+     por asserção: a imagem vazia plantada (`ImageBitmap(1, 1)`) não chega a ser criada no
+     ambiente deles (`Bitmap.createBitmap` devolve nulo) — efeito do jeito de plantar, não conta.
+  3. [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>), decisão 3
+     (a tela segue o estado da sessão, um caminho só pros dois gatilhos): o botão de pausar troca
+     a tela ele mesmo, e a tela deixa de seguir `paused`. Caiu só, por asserção, "decisions0060 -
+     pausada pela ociosidade, a sessao vai pra Sessao pausada, ignora a peca lida, e depois de
+     Retomar volta a contar" (`MotorAppTest.kt`); os testes do botão de pausar seguiram passando,
+     já que nesse erro o botão continua trocando a tela.
+  4. [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>),
+     ponto 2 (a leitura por NFC liga assim que a sessão existe, sem checagem de permissão
+     nenhuma): ligar a leitura por NFC só com a permissão de Bluetooth. Caíram 10 testes: 9 por
+     asserção, entre eles "decisions0057 - sem a permissao de Bluetooth, a peca encostada no
+     celular conta como tentativa da sessao" (`MainActivityMotorAppTest.kt`, com a `MainActivity`
+     de verdade), e 1 por exceção lançada pelo próprio teste (`MotorAppTest.kt`).
+  5. [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>),
+     ponto 3 (o acessório liga só com a permissão de Bluetooth concedida): ligar o acessório sem
+     conferir a permissão. Caíram 9 testes: 4 por asserção — entre eles os dois que conferem uma
+     ausência, "decisions0057 - sem permissao e sem recusa anterior, liga a leitura por NFC e pede
+     a permissao, sem ligar o acessorio" e "decisions0057 - sem permissao e com recusa anterior,
+     liga a leitura por NFC e mostra o aviso, sem ligar o acessorio", o tipo de conferência mais
+     exposto a passar antes da hora com a fila da v2 —, 4 por exceção lançada pelo próprio teste
+     (`MotorAppTest.kt`) e 1 por exceção no teste com a `MainActivity` de verdade
+     (`MainActivityMotorAppTest.kt`).
+  6. [decisions/0045](<../decisions/0045-gatilho-de-consentimento-e-importar-conteudo.md>), item 3
+     (com a escolha de consentimento lembrada, "Iniciar sessão" vai direto pro jogo): ignorar a
+     escolha lembrada. Caiu só, por asserção, "decisions0045 - com escolha lembrada, iniciar
+     sessao pula direto pro jogo, sem Consentimento" (`MotorAppTest.kt`).
+- Um erro por rodada, aplicado por edição direta e desfeito com `git restore`, com `git diff` vazio
+  no código do aplicativo conferido depois de cada rodada. Compilação forçada a cada rodada
+  (`:app:compileDebugKotlin --rerun`, `:app:testDebugUnitTest --rerun`), pela
+  [armadilha do Gradle nesta máquina](<pitfalls.md#2026-12-19-gradle-up-to-date-nao-confiavel-nesta-maquina>).
+- Cada rodada rodou as classes de teste ligadas ao assunto — `ResultScreenTest.kt`,
+  `SessionGameScreenTest.kt`, `MotorAppTest.kt` e `MainActivityMotorAppTest.kt`, conforme a regra
+  —; todas derrubaram pelo menos um teste ali, sem precisar rodar de novo com todos os testes do
+  módulo `app`.
+- Falha sem asserção não conta como resultado da rodada — mesmo critério da
+  [verificação de 29-12-2026](<#2026-12-29-verificacao-dos-testes-de-decisions-0059-e-0060-com-erros-plantados>).
+- Limite do método: a lista cobre o erro mais provável de cada regra escolhida, não todo erro
+  possível, nem toda regra conferida pelos nove arquivos de teste.
+- Suíte, com o código do aplicativo de novo igual ao guardado no git:
+  `gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --rerun-tasks`, `BUILD
+  SUCCESSFUL` — 150 testes em `core` e 226 em `app`, nenhuma falha.
+
 ## Controle de versão
 
 <!-- uma linha por versão publicada deste documento, mais antiga no
@@ -2209,5 +2365,6 @@ sem reescrever) também conta como mudança de conteúdo real. -->
 | 0.40.0 | 27-12-2026 | Acrescentadas duas investigações: a pesquisa sobre a peça lida com a referência à mostra, feita a partir dos documentos aprovados — tentativa de verdade, nunca só um gesto que dispensa a referência; dois pontos vizinhos sem decisão viram pendência própria; protótipo navegável parado no mesmo ponto —; e o teste num aparelho de verdade, com a leitura do código que liga o NFC à sessão. Acrescentada a convenção dos códigos citados no documento. | Resolução da pendência "Fazer a peça lida com a referência à mostra contar como tentativa" |
 | 0.41.0 | 28-12-2026 | Acrescentadas três investigações: a feita na implementação de decisions/0057 — o retorno do pedido de permissão de Bluetooth, conferido em três fontes oficiais, e até quando a sessão recebe a peça lida —; a do código anterior a ela — as saídas da sessão, já com regra em decisions/0052, e três pontos vizinhos (linha de execução da peça lida, tela recriada, "Sair da sessão" na Sessão pausada), com as fontes oficiais lidas —; e a da ociosidade vista numa sessão real, num celular de verdade, que marca a sessão como pausada sem nada mudar na tela. | Implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) |
 | 0.42.0 | 29-12-2026 | Acrescentada a verificação dos testes de decisions/0059 e de decisions/0060 com erros plantados a partir das regras das duas ADRs. | Implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
+| 0.43.0 | 30-12-2026 | Acrescentadas duas investigações: a da falha isolada de um teste de `MotorAppTest.kt` — o jeito antigo de montar o teste de tela (v1) achado como a única diferença de ambiente no roteiro que falhou; três tentativas de reproduzir, nenhuma com o mesmo erro —; e a conferência dos testes de tela na versão v2, com erros plantados a partir de seis regras de cinco decisões. | Pendência "Investigar a falha que um teste de `MotorAppTest.kt` teve uma vez..."; implementação de [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).

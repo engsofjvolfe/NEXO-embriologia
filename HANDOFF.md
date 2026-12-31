@@ -238,6 +238,9 @@
   tempo sem tentativa vencido levando à mesma tela de sessão pausada do
   botão de pausar, decididos e implementados — ver
   [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
+- Falha isolada de um teste do motor investigada, e testes de tela
+  passados pra versão nova da ferramenta de teste — ver
+  [modulos/motor/docs/handoff.md](modulos/motor/docs/handoff.md).
 - [TASKS.md, Resolvidas](TASKS.md#resolvidas) — pendências já corrigidas.
 
 ## Próximo passo

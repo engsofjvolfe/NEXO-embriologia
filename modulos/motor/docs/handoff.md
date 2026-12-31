@@ -6,8 +6,8 @@
 |---|---|
 | Módulo | Motor |
 | Documento | Handoff |
-| Versão | 0.80.0 |
-| Data | 28-12-2026 |
+| Versão | 0.81.0 |
+| Data | 30-12-2026 |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
 > Última etapa do fluxo — atualizado depois de qualquer uma das outras
@@ -215,6 +215,9 @@
 - [decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) —
   ociosidade vencida levando à mesma tela de Sessão pausada do botão
   de pausar decidida e implementada.
+- [decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) —
+  testes de tela montados pela versão v2 da ferramenta de teste do
+  Compose, decididos e implementados.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [analysis.md](analysis.md) — registro de como cada investigação
   deste módulo foi feita.
@@ -314,5 +317,6 @@ com o campo Versão da tabela de cabeçalho, que sempre reflete a
 | 0.78.0 | 27-12-2026 | Nenhum ponteiro novo (`architecture.md`, `analysis.md`, `findings.md`, `tasks.md` e decisions/0022 já citados). | Pendência "Fazer a peça lida com a referência à mostra contar como tentativa", com teste num aparelho de verdade — ver [architecture.md, Ligação com o núcleo do motor](<architecture.md#ligação-com-o-núcleo-do-motor>) e, o teste, [analysis.md](<analysis.md#2026-12-27-teste-num-aparelho-de-verdade-e-leitura-do-codigo-que-liga-o-nfc>) |
 | 0.79.0 | 28-12-2026 | Acrescentado ponteiro para decisions/0057 e decisions/0058. | Resolução e implementação de [decisions/0057](<../decisions/0057-ligacao-do-nfc-separada-da-ligacao-do-bluetooth.md>) — separação entre a ligação da leitura por NFC e a do acessório por Bluetooth; resolução de [decisions/0058](<../decisions/0058-tela-de-fundo-dos-testes-de-motorapp-e-da-mainactivity.md>) — tela de fundo dos testes de `MotorApp()` e da ligação real com `MainActivity`; teste num celular de verdade — resultado em [tasks.md, Resolvidas](<tasks.md#resolvidas>) |
 | 0.80.0 | 28-12-2026 | Acrescentado ponteiro para decisions/0059 e decisions/0060. Nenhum ponteiro novo pros achados, a pendência, a armadilha e a investigação novas (`findings.md`, `tasks.md`, `pitfalls.md` e `analysis.md` já citados). | Resolução e implementação de [decisions/0059](<../decisions/0059-sessao-pausada-ignora-a-peca-lida.md>) e de [decisions/0060](<../decisions/0060-ociosidade-leva-a-tela-de-sessao-pausada.md>) |
+| 0.81.0 | 30-12-2026 | Acrescentado ponteiro para decisions/0061. Nenhum ponteiro novo pro achado, as duas investigações e a pendência resolvida (`findings.md`, `analysis.md` e `tasks.md` já citados). | Resolução e implementação de [decisions/0061](<../decisions/0061-testes-de-tela-pela-versao-v2-da-ferramenta-de-teste.md>) |
 
 Licença: Todos os direitos reservados — ver [LICENSE](../../../LICENSE).
